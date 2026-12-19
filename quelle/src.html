@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- CSP: nur tatsächlich genutzte Dienste (auch in RL unten!) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://my-api.plantnet.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pflanzenplan</title>
+<meta name="theme-color" content="#0e1016">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Pflanzenplan">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<link rel="icon" href="icon-192.png?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Schrift Rubik (SIL Open Font License) selbst gehostet – kein Aufruf bei Google */
+@font-face{font-family:'Rubik';font-style:normal;font-weight:400 800;font-display:swap;src:url(rubik-latin.woff2) format('woff2')}
+/* ---------- Design-Tokens (wie Binder-App; Akzent Grün) ---------- */
+:root{--bg:#0b0c10;--bar:#0e1016;--ink:#eef0f4;--mute:#9aa1ad;--line:#262a33;--card:#17191f;--field:#151820;--btn:#161922;
+  --acc:#5fd38d;--acc2:#2f9e63;--acct:#15281c;--onacc:#06170d;--red:#e5484d;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{font-size:16px;font-family:ui-monospace,Menlo,monospace;resize:none}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.err{color:var(--red);font-size:13px;margin-top:4px;min-height:0}
+.hint{color:var(--mute);font-size:13px;max-width:65ch;margin:6px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.chk.on path,.okmark path{stroke-dashoffset:0}}
+
+/* ---------- Kopf = Kennzahlen ---------- */
+.top{flex:none;position:relative;z-index:35;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.pbx{position:relative;height:34px;margin-top:2px;border-radius:12px;background:#1a1d26;box-shadow:inset 0 0 0 1px #2a2e3a,inset 0 2px 6px #0006;overflow:hidden;--p:0%}
+.pbx.full{box-shadow:inset 0 0 0 1px var(--acc),0 0 18px #5fd38d55}
+.pgf{position:absolute;left:0;top:0;bottom:0;width:var(--p);border-radius:12px;background:linear-gradient(90deg,var(--acc2),var(--acc) 70%,#b9f5cf);box-shadow:inset 0 1px 0 #fff6,inset 0 -2px 4px #0002;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pgf::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;background-repeat:no-repeat;animation:pgshine 3.2s ease-in-out infinite}
+@keyframes pgshine{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+.pgt{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:13px;font-weight:500;color:#c9ccd6;white-space:nowrap;pointer-events:none}
+.pgt b{font-size:16px;font-weight:800;color:#fff;margin-right:2px}
+.pgt .pc{font-weight:800;font-size:14px;color:var(--acc)}
+.pgd{color:#062010;clip-path:inset(0 calc(100% - var(--p)) 0 0);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
+.pgd b,.pgd .pc{color:#03130a}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+.money button{background:#141720;border:1px solid var(--line);border-radius:9px;padding:4px 8px;text-align:left;height:46px;overflow:hidden}
+.money button.on{border-color:var(--acc);background:var(--acct)}
+.money span{display:block;font-size:11px;line-height:15px;height:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.money b{display:block;font-size:14px;line-height:20px;height:20px;font-weight:700;white-space:nowrap}
+.money b.warn{color:#ffb4a0}.money b.due{color:#9fd0ff}
+
+/* ---------- Knöpfe ---------- */
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;font-size:14px;transition:transform .12s}
+.ib:active{transform:scale(.97)}
+.ib svg{width:20px;height:20px;flex:none}
+.ib.acc{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}
+.ib.wide{width:100%}
+.ib.danger{color:var(--red)}
+.ib:disabled{opacity:.55}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#1b1e27;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.x svg{width:18px;height:18px}
+.row{display:flex;align-items:center;gap:8px}
+
+/* ---------- Inhalt: Wohnung ---------- */
+main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.cvw{flex:1;position:relative;min-height:0}
+.cvw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);padding:4px 12px 36px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.empty{text-align:center;color:var(--mute);padding:28px 16px;max-width:65ch;margin:0 auto;font-size:14px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+
+/* ---------- Ebenen zwischen Kopf und Tab-Leiste ---------- */
+.layer{position:fixed;left:0;right:0;top:var(--hdr,120px);bottom:var(--tbh,70px);z-index:30;background:var(--bg);display:flex;flex-direction:column;clip-path:circle(150% at var(--ox,50%) var(--oy,100%));transition:clip-path .38s cubic-bezier(.3,.7,.2,1)}
+.layer.enter{clip-path:circle(0 at var(--ox,50%) var(--oy,100%))}
+.layer .lh{flex:none;display:flex;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+.layer .lh h2{flex:1;margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) 60px max(12px,env(safe-area-inset-left))}
+.layer .lb>*{max-width:760px;margin-left:auto;margin-right:auto}
+.sum{font-size:12px;color:var(--mute);margin:4px 0}
+.srow{display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}
+.srow input{flex:1}.srow select{width:auto;flex:none}
+
+/* ---------- Listenzeile ---------- */
+.li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #1d2029;width:100%}
+.li .t{flex:1;border:0;background:none;padding:0;text-align:left;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.li .t b{display:block;font-weight:500;font-size:14px}
+.li .t span{display:block;font-size:12px;color:var(--mute)}
+.li .p{font-weight:700;font-size:13px;white-space:nowrap;text-align:right}
+.thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:#1a1d26;display:flex;align-items:center;justify-content:center;color:var(--acc);border:0;padding:0}
+.thumb svg{width:22px;height:22px}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-top:2px}
+.b-ok{background:#1f3d2b;color:#7ee2a6}.b-mid{background:#3a3014;color:#ffd77a}.b-bad{background:#3d1f22;color:#ffb4a0}.b-n{background:#2a2d36;color:#c6cad3}.b-w{background:#162a40;color:#9fd0ff}
+.chip{display:inline-block;font-size:12px;background:#ffffff12;border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
+/* Abhaken: runder Haken */
+.chk{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #3a3f4b;background:#12141b;flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.chk::before{content:"";position:absolute;inset:-7px}
+.chk svg{width:18px;height:18px}
+.chk.on{border-color:var(--acc);background:var(--acc);color:var(--onacc);animation:pop .35s}
+.chk.on path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .3s .05s ease-out forwards}
+@keyframes pop{40%{transform:scale(1.28)}100%{transform:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.grp{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.5px}
+.totop{position:absolute;right:14px;bottom:16px;z-index:5;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff30;background:#232733ee;color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
+.totop.on{opacity:1;pointer-events:auto}.totop svg{width:22px;height:22px}
+
+/* ---------- Raumansicht / Simulation ---------- */
+.rcv{position:relative;flex:1;min-height:220px}
+.rcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.simbar{flex:none;padding:6px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--bar)}
+.simbar>*{max-width:760px;margin-left:auto;margin-right:auto}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:500;padding:0 6px}
+.seg button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
+.seg button.on::before{content:"✓ "}
+.trow{display:flex;align-items:center;gap:10px;margin-top:4px}
+.trow input[type=range]{flex:1;padding:0;border:0;background:none;height:44px;accent-color:var(--sun)}
+.trow .tm{font-weight:700;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:8px;margin:0;font-size:19px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
+.rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
+.rinfo{position:absolute;left:8px;bottom:6px;right:60px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
+.rhint{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:13px;background:#15281cee;color:var(--acc);border:1px solid #2f6b47;border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
+.simbar #verdictBox{max-height:30vh;overflow:auto}
+#L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
+.verdict .kv{font-size:13px;margin:6px 0 0}.verdict .hint{font-size:13px}
+#heatBtn[aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#2a2412}
+.simbar .seg+.seg{margin-top:6px}
+.verdict{border-radius:14px;border:1px solid var(--line);background:var(--card);padding:10px 12px;margin-top:6px}
+.verdict h3{margin:0 0 4px;font-size:16px}
+.verdict.ok{border-color:#2f6b47}.verdict.bad{border-color:#7a3a33}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:8px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:500}
+
+/* ---------- Scan ---------- */
+.campre{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 8px;text-align:center}
+.campre .ico{width:84px;height:84px;border-radius:50%;background:var(--acct);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.campre .ico svg{width:42px;height:42px}
+.campre p{margin:0;max-width:34ch;color:var(--mute);font-size:14px;line-height:1.45}
+.campre .ib{width:100%;max-width:340px}
+.steps{display:flex;gap:6px;margin:2px 0 10px}
+.steps i{flex:1;height:4px;border-radius:2px;background:#232733}.steps i.on{background:var(--acc)}
+.prev{width:100%;max-width:340px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;margin:0 auto}
+.spin{width:22px;height:22px;border:3px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rooms button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;text-align:left;padding:8px 12px}
+.rooms button small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.rooms button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
+.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));background:var(--bar);border-top:1px solid var(--line);display:flex;gap:8px}
+.foot>.ib.acc{flex:1}
+.okmark{width:84px;height:84px;margin:10px auto;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;animation:pop .5s .2s}
+.okmark svg{width:44px;height:44px}.okmark path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .4s ease-out forwards}
+
+/* ---------- Detailkarte (wächst aus dem Eintrag, dreht um) ---------- */
+.ov{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);z-index:50;background:#05060acc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .35s}
+.ov.on{opacity:1}
+.flip{position:fixed;z-index:51;perspective:1400px;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:0 0}
+.flip .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.flip.turned .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.face.back{transform:rotateY(180deg);border:2px solid var(--acc);overflow:auto;padding:16px}
+.face.front{display:flex;flex-direction:column}
+.face.front .ph{flex:1;min-height:0;background:#12141b center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#2f6b47}
+.face.front .ph svg{width:96px;height:96px}
+.face.front .cap{padding:12px 14px}
+.face.front .cap b{display:block;font-size:20px;font-weight:800}
+.face.front .cap span{color:var(--acc);font-size:14px}
+.pill{display:inline-block;margin-top:8px;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+.face.back h3{margin:0;font-size:22px;font-weight:800}
+.face.back .sub{color:var(--acc);font-size:14px;margin-bottom:6px}
+.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.boxes div{background:#12141b;border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.boxes span{display:block;font-size:11px;color:var(--mute)}.boxes b{font-size:15px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.ovx{position:fixed;z-index:52;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.hold{position:relative;overflow:hidden}
+.hold::after{content:"";position:absolute;inset:0;background:#ffffff30;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out;pointer-events:none}
+.hold.ing::after{transform:scaleX(1);transition:transform 1s linear}
+
+/* ---------- Optionen ---------- */
+.opt h3{font-size:15px;margin:18px 0 4px}
+.status{font-size:13px;border-radius:10px;padding:8px 10px;background:#141720;border:1px solid var(--line);margin:6px 0}
+.status.ok{border-color:#2f6b47;color:#7ee2a6}.status.err{border-color:#7a3a33;color:#ffb4a0}
+details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0;background:#10121a}
+details summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}
+details[open]{padding-bottom:12px}
+ol.st{padding-left:20px;margin:6px 0;font-size:14px}ol.st li{margin:4px 0}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.sync.ok i{background:var(--ok)}.sync.err i{background:var(--red)}.sync.busy i{background:var(--acc)}
+
+/* ---------- Tab-Leiste ---------- */
+.tabbar{flex:none;position:relative;z-index:46;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bar);border-top:1px solid var(--line);padding:2px max(4px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:none;color:var(--mute);padding:4px 0;border-radius:12px}
+.tb svg{width:24px;height:24px;transition:transform .25s,filter .25s,color .2s}
+.tb small{font-size:11px;line-height:1;font-weight:500}
+.tb.on{color:var(--acc)}
+.tb.on svg{animation:tbin .28s ease-out}
+@keyframes tbin{0%{filter:blur(2px);transform:scale(.85)}100%{filter:none;transform:none}}
+.tb:active{transform:scale(.94)}
+.tb.tbscan{position:relative}
+.tb.tbscan .sc{width:62px;height:62px;margin-top:-26px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px var(--bar),0 8px 22px #0009;transition:transform .15s}
+.tb.tbscan .sc svg{width:30px;height:30px}
+.tb.tbscan small{color:var(--ink);font-weight:600}
+.tb.tbscan:active .sc{transform:scale(.93)}
+.tabbar .tbi{position:absolute;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--acc);left:var(--l,0);right:var(--r,100%);transition:left .32s cubic-bezier(.3,.7,.2,1),right .32s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
+.tabbar .tbi.to-r{transition-delay:.06s,0s,0s}.tabbar .tbi.to-l{transition-delay:0s,.06s,0s}
+
+/* ---------- Toast (hell, über der Tab-Leiste) ---------- */
+.toast{position:fixed;left:50%;bottom:calc(var(--tbh,70px) + 78px);transform:translate(-50%,20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;max-width:90vw;text-align:center;pointer-events:none;display:flex;align-items:center}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .ta{margin-left:10px;background:none;border:0;color:#1d6b3f;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px}
+
+/* ---------- PC ---------- */
+@media (min-width:900px){
+  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:24px;align-items:end}
+  .money{margin-top:0}
+  .opt{max-width:680px}
+}
+
+/* ---------- Verschachtelte Ecken (konzentrischer Radius) ----------
+   innen = außen − Rahmen − Abstand; nie unter außen/2; Kreise bleiben rund. */
+.verdict .ib{border-radius:7px}        /* Kasten 14, Rahmen 1 + Abstand 12 → 7 (Minimum) */
+.face.back .boxes div{border-radius:9px} /* Karte 18, Rahmen 2 + Abstand 16 → 0 → Minimum 9 */
+details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 → 0 → Minimum 6 */
+.money button{border-radius:9px}       /* frei im Kopf, eigener Radius */
+.pgf{border-radius:12px}               /* füllt .pbx 12 ohne Abstand → 12 */
+</style>
+</head>
+<body>
+
+<header class="top" id="hdr">
+  <div class="pbx" id="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Heute versorgte Pflanzen">
+    <i class="pgf"></i>
+    <div class="pgt"><span><b id="cnt">0</b> von <span id="tot">0</span> Pflanzen versorgt</span><span class="pc" id="pct">–</span></div>
+    <div class="pgt pgd" id="pgDark" aria-hidden="true"></div>
+  </div>
+  <div class="money">
+    <button data-lv="all"><span>Pflanzen</span><b id="kAll">0</b></button>
+    <button data-lv="due"><span>Heute gießen</span><b id="kDue">0</b></button>
+    <button data-lv="bad"><span>Platz ungünstig</span><b id="kBad">0</b></button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="cvw" id="flatW"><canvas id="flat" aria-label="Draufsicht der Wohnung. Tippe auf einen Raum."></canvas></div>
+  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf „Scannen“, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
+  <div class="legend"><span><i style="background:var(--acc)"></i>Pflanze</span><span><i style="background:var(--water)"></i>heute gießen</span><span><i style="background:#ff7a66"></i>Standort ungünstig</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
+</main>
+
+<!-- Ebene: Raum mit Sonnensimulation -->
+<section class="layer" id="L-room" hidden aria-labelledby="rT">
+  <div class="rcv" id="rcvW"><canvas id="rcv" aria-label="Draufsicht des Raums mit Sonnenlicht"></canvas>
+    <h2 class="rtitle" id="rT">Raum</h2>
+    <button class="x rx" data-back aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="rinfo" id="sInfo"></div>
+    <div class="rhint" id="placeHint" hidden></div>
+  </div>
+  <div class="simbar">
+    <div class="seg" id="hSeg" role="group" aria-label="Höhe" hidden><button data-h="0">Boden</button><button data-h="1">Fensterbank</button><button data-h="2">Regal</button></div>
+    <div class="seg" id="dSeg" role="group" aria-label="Tag"><button data-d="today">Heute</button><button data-d="summer">21. Juni</button><button data-d="winter">21. Dez.</button></div>
+    <div class="trow"><button class="ib" id="play" aria-label="Sonnenlauf abspielen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button><input type="range" id="tRange" min="240" max="1320" step="5" aria-label="Uhrzeit"><span class="tm" id="tTxt">12:00</span><button class="ib" id="heatBtn" aria-pressed="false" aria-label="Sonnenstunden-Karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button></div>
+    <div id="verdictBox"></div>
+  </div>
+  <div class="foot" id="roomFoot" hidden><button class="ib" id="rfBack">Anderer Raum</button><button class="ib acc" id="rfMain">Standort prüfen</button></div>
+</section>
+
+<!-- Ebene: Pflanzenliste -->
+<section class="layer" id="L-list" hidden>
+  <div class="srow"><input id="q" type="search" maxlength="60" placeholder="Pflanze oder Raum suchen" aria-label="Suchen" autocomplete="off"><select id="sort" aria-label="Sortieren"><option value="due">Nach Gießen</option><option value="name">Nach Name</option><option value="room">Nach Raum</option></select></div>
+  <div class="lb" id="lvBody"><div class="sum" id="lvSum"></div><div id="lvList"></div></div>
+  <button class="totop" data-top aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
+</section>
+
+<!-- Ebene: Gießplan -->
+<section class="layer" id="L-water" hidden>
+  <div class="lb" id="wBody"></div>
+  <button class="totop" data-top aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
+</section>
+
+<!-- Ebene: Scannen / Anlegen -->
+<section class="layer" id="L-scan" hidden>
+  <div class="lh"><h2 id="scT">Neue Pflanze</h2><button class="x" data-back aria-label="Abbrechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="lb" id="scBody"></div>
+  <div class="foot" id="scFoot"></div>
+</section>
+
+<!-- Ebene: Optionen -->
+<section class="layer" id="L-opts" hidden>
+  <div class="lh"><h2>Optionen</h2></div>
+  <div class="lb opt" id="oBody"></div>
+</section>
+
+<!-- Detailkarte -->
+<div class="ov" id="ov" hidden></div>
+<div class="flip" id="flip" hidden><div class="in"><div class="face front" id="fFront"></div><div class="face back" id="fBack"></div></div></div>
+<button class="x ovx" id="ovx" hidden aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fPick" accept="image/*" hidden>
+
+<nav class="tabbar" id="tabbar" aria-label="Hauptnavigation">
+  <i class="tbi" aria-hidden="true"></i>
+  <button class="tb on" id="tHome" aria-label="Wohnung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v7H3M12 15v5M16 11h5"/></svg><small>Wohnung</small></button>
+  <button class="tb" id="tList" aria-label="Pflanzenliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg><small>Pflanzen</small></button>
+  <button class="tb tbscan" id="tScan" aria-label="Pflanze scannen"><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M12 17v-4M12 13c0-2.5 2-4.5 5-4.5 0 2.5-2 4.5-5 4.5zM12 14c0-2-1.6-3.6-4-3.6 0 2 1.6 3.6 4 3.6z"/></svg></span><small>Scannen</small></button>
+  <button class="tb" id="tWater" aria-label="Gießplan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><small>Gießplan</small></button>
+  <button class="tb" id="tOpts" aria-label="Optionen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><small>Optionen</small></button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/*__SUN__*/
+/*__CARE__*/
+const PLAN=/*__PLAN__*/;
+/*__APP__*/
+}
+</script>
+</body>
+</html>

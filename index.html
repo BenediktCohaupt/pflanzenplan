@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- CSP: nur tatsächlich genutzte Dienste (auch in RL unten!) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://my-api.plantnet.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pflanzenplan</title>
+<meta name="theme-color" content="#0e1016">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Pflanzenplan">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<link rel="icon" href="icon-192.png?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Schrift Rubik (SIL Open Font License) selbst gehostet – kein Aufruf bei Google */
+@font-face{font-family:'Rubik';font-style:normal;font-weight:400 800;font-display:swap;src:url(rubik-latin.woff2) format('woff2')}
+/* ---------- Design-Tokens (wie Binder-App; Akzent Grün) ---------- */
+:root{--bg:#0b0c10;--bar:#0e1016;--ink:#eef0f4;--mute:#9aa1ad;--line:#262a33;--card:#17191f;--field:#151820;--btn:#161922;
+  --acc:#5fd38d;--acc2:#2f9e63;--acct:#15281c;--onacc:#06170d;--red:#e5484d;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{font-size:16px;font-family:ui-monospace,Menlo,monospace;resize:none}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.err{color:var(--red);font-size:13px;margin-top:4px;min-height:0}
+.hint{color:var(--mute);font-size:13px;max-width:65ch;margin:6px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.chk.on path,.okmark path{stroke-dashoffset:0}}
+
+/* ---------- Kopf = Kennzahlen ---------- */
+.top{flex:none;position:relative;z-index:35;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.pbx{position:relative;height:34px;margin-top:2px;border-radius:12px;background:#1a1d26;box-shadow:inset 0 0 0 1px #2a2e3a,inset 0 2px 6px #0006;overflow:hidden;--p:0%}
+.pbx.full{box-shadow:inset 0 0 0 1px var(--acc),0 0 18px #5fd38d55}
+.pgf{position:absolute;left:0;top:0;bottom:0;width:var(--p);border-radius:12px;background:linear-gradient(90deg,var(--acc2),var(--acc) 70%,#b9f5cf);box-shadow:inset 0 1px 0 #fff6,inset 0 -2px 4px #0002;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pgf::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;background-repeat:no-repeat;animation:pgshine 3.2s ease-in-out infinite}
+@keyframes pgshine{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+.pgt{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:13px;font-weight:500;color:#c9ccd6;white-space:nowrap;pointer-events:none}
+.pgt b{font-size:16px;font-weight:800;color:#fff;margin-right:2px}
+.pgt .pc{font-weight:800;font-size:14px;color:var(--acc)}
+.pgd{color:#062010;clip-path:inset(0 calc(100% - var(--p)) 0 0);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
+.pgd b,.pgd .pc{color:#03130a}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+.money button{background:#141720;border:1px solid var(--line);border-radius:9px;padding:4px 8px;text-align:left;height:46px;overflow:hidden}
+.money button.on{border-color:var(--acc);background:var(--acct)}
+.money span{display:block;font-size:11px;line-height:15px;height:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.money b{display:block;font-size:14px;line-height:20px;height:20px;font-weight:700;white-space:nowrap}
+.money b.warn{color:#ffb4a0}.money b.due{color:#9fd0ff}
+
+/* ---------- Knöpfe ---------- */
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;font-size:14px;transition:transform .12s}
+.ib:active{transform:scale(.97)}
+.ib svg{width:20px;height:20px;flex:none}
+.ib.acc{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}
+.ib.wide{width:100%}
+.ib.danger{color:var(--red)}
+.ib:disabled{opacity:.55}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#1b1e27;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.x svg{width:18px;height:18px}
+.row{display:flex;align-items:center;gap:8px}
+
+/* ---------- Inhalt: Wohnung ---------- */
+main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.cvw{flex:1;position:relative;min-height:0}
+.cvw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);padding:4px 12px 36px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.empty{text-align:center;color:var(--mute);padding:28px 16px;max-width:65ch;margin:0 auto;font-size:14px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+
+/* ---------- Ebenen zwischen Kopf und Tab-Leiste ---------- */
+.layer{position:fixed;left:0;right:0;top:var(--hdr,120px);bottom:var(--tbh,70px);z-index:30;background:var(--bg);display:flex;flex-direction:column;clip-path:circle(150% at var(--ox,50%) var(--oy,100%));transition:clip-path .38s cubic-bezier(.3,.7,.2,1)}
+.layer.enter{clip-path:circle(0 at var(--ox,50%) var(--oy,100%))}
+.layer .lh{flex:none;display:flex;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+.layer .lh h2{flex:1;margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) 60px max(12px,env(safe-area-inset-left))}
+.layer .lb>*{max-width:760px;margin-left:auto;margin-right:auto}
+.sum{font-size:12px;color:var(--mute);margin:4px 0}
+.srow{display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}
+.srow input{flex:1}.srow select{width:auto;flex:none}
+
+/* ---------- Listenzeile ---------- */
+.li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #1d2029;width:100%}
+.li .t{flex:1;border:0;background:none;padding:0;text-align:left;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.li .t b{display:block;font-weight:500;font-size:14px}
+.li .t span{display:block;font-size:12px;color:var(--mute)}
+.li .p{font-weight:700;font-size:13px;white-space:nowrap;text-align:right}
+.thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:#1a1d26;display:flex;align-items:center;justify-content:center;color:var(--acc);border:0;padding:0}
+.thumb svg{width:22px;height:22px}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-top:2px}
+.b-ok{background:#1f3d2b;color:#7ee2a6}.b-mid{background:#3a3014;color:#ffd77a}.b-bad{background:#3d1f22;color:#ffb4a0}.b-n{background:#2a2d36;color:#c6cad3}.b-w{background:#162a40;color:#9fd0ff}
+.chip{display:inline-block;font-size:12px;background:#ffffff12;border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
+/* Abhaken: runder Haken */
+.chk{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #3a3f4b;background:#12141b;flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.chk::before{content:"";position:absolute;inset:-7px}
+.chk svg{width:18px;height:18px}
+.chk.on{border-color:var(--acc);background:var(--acc);color:var(--onacc);animation:pop .35s}
+.chk.on path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .3s .05s ease-out forwards}
+@keyframes pop{40%{transform:scale(1.28)}100%{transform:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.grp{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.5px}
+.totop{position:absolute;right:14px;bottom:16px;z-index:5;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff30;background:#232733ee;color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
+.totop.on{opacity:1;pointer-events:auto}.totop svg{width:22px;height:22px}
+
+/* ---------- Raumansicht / Simulation ---------- */
+.rcv{position:relative;flex:1;min-height:220px}
+.rcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.simbar{flex:none;padding:6px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--bar)}
+.simbar>*{max-width:760px;margin-left:auto;margin-right:auto}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:500;padding:0 6px}
+.seg button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
+.seg button.on::before{content:"✓ "}
+.trow{display:flex;align-items:center;gap:10px;margin-top:4px}
+.trow input[type=range]{flex:1;padding:0;border:0;background:none;height:44px;accent-color:var(--sun)}
+.trow .tm{font-weight:700;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:8px;margin:0;font-size:19px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
+.rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
+.rinfo{position:absolute;left:8px;bottom:6px;right:60px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
+.rhint{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:13px;background:#15281cee;color:var(--acc);border:1px solid #2f6b47;border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
+.simbar #verdictBox{max-height:30vh;overflow:auto}
+#L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
+.verdict .kv{font-size:13px;margin:6px 0 0}.verdict .hint{font-size:13px}
+#heatBtn[aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#2a2412}
+.simbar .seg+.seg{margin-top:6px}
+.verdict{border-radius:14px;border:1px solid var(--line);background:var(--card);padding:10px 12px;margin-top:6px}
+.verdict h3{margin:0 0 4px;font-size:16px}
+.verdict.ok{border-color:#2f6b47}.verdict.bad{border-color:#7a3a33}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:8px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:500}
+
+/* ---------- Scan ---------- */
+.campre{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 8px;text-align:center}
+.campre .ico{width:84px;height:84px;border-radius:50%;background:var(--acct);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.campre .ico svg{width:42px;height:42px}
+.campre p{margin:0;max-width:34ch;color:var(--mute);font-size:14px;line-height:1.45}
+.campre .ib{width:100%;max-width:340px}
+.steps{display:flex;gap:6px;margin:2px 0 10px}
+.steps i{flex:1;height:4px;border-radius:2px;background:#232733}.steps i.on{background:var(--acc)}
+.prev{width:100%;max-width:340px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;margin:0 auto}
+.spin{width:22px;height:22px;border:3px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rooms button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;text-align:left;padding:8px 12px}
+.rooms button small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.rooms button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
+.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));background:var(--bar);border-top:1px solid var(--line);display:flex;gap:8px}
+.foot>.ib.acc{flex:1}
+.okmark{width:84px;height:84px;margin:10px auto;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;animation:pop .5s .2s}
+.okmark svg{width:44px;height:44px}.okmark path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .4s ease-out forwards}
+
+/* ---------- Detailkarte (wächst aus dem Eintrag, dreht um) ---------- */
+.ov{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);z-index:50;background:#05060acc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .35s}
+.ov.on{opacity:1}
+.flip{position:fixed;z-index:51;perspective:1400px;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:0 0}
+.flip .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.flip.turned .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.face.back{transform:rotateY(180deg);border:2px solid var(--acc);overflow:auto;padding:16px}
+.face.front{display:flex;flex-direction:column}
+.face.front .ph{flex:1;min-height:0;background:#12141b center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#2f6b47}
+.face.front .ph svg{width:96px;height:96px}
+.face.front .cap{padding:12px 14px}
+.face.front .cap b{display:block;font-size:20px;font-weight:800}
+.face.front .cap span{color:var(--acc);font-size:14px}
+.pill{display:inline-block;margin-top:8px;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+.face.back h3{margin:0;font-size:22px;font-weight:800}
+.face.back .sub{color:var(--acc);font-size:14px;margin-bottom:6px}
+.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.boxes div{background:#12141b;border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.boxes span{display:block;font-size:11px;color:var(--mute)}.boxes b{font-size:15px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.ovx{position:fixed;z-index:52;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.hold{position:relative;overflow:hidden}
+.hold::after{content:"";position:absolute;inset:0;background:#ffffff30;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out;pointer-events:none}
+.hold.ing::after{transform:scaleX(1);transition:transform 1s linear}
+
+/* ---------- Optionen ---------- */
+.opt h3{font-size:15px;margin:18px 0 4px}
+.status{font-size:13px;border-radius:10px;padding:8px 10px;background:#141720;border:1px solid var(--line);margin:6px 0}
+.status.ok{border-color:#2f6b47;color:#7ee2a6}.status.err{border-color:#7a3a33;color:#ffb4a0}
+details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0;background:#10121a}
+details summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}
+details[open]{padding-bottom:12px}
+ol.st{padding-left:20px;margin:6px 0;font-size:14px}ol.st li{margin:4px 0}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.sync.ok i{background:var(--ok)}.sync.err i{background:var(--red)}.sync.busy i{background:var(--acc)}
+
+/* ---------- Tab-Leiste ---------- */
+.tabbar{flex:none;position:relative;z-index:46;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bar);border-top:1px solid var(--line);padding:2px max(4px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:none;color:var(--mute);padding:4px 0;border-radius:12px}
+.tb svg{width:24px;height:24px;transition:transform .25s,filter .25s,color .2s}
+.tb small{font-size:11px;line-height:1;font-weight:500}
+.tb.on{color:var(--acc)}
+.tb.on svg{animation:tbin .28s ease-out}
+@keyframes tbin{0%{filter:blur(2px);transform:scale(.85)}100%{filter:none;transform:none}}
+.tb:active{transform:scale(.94)}
+.tb.tbscan{position:relative}
+.tb.tbscan .sc{width:62px;height:62px;margin-top:-26px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px var(--bar),0 8px 22px #0009;transition:transform .15s}
+.tb.tbscan .sc svg{width:30px;height:30px}
+.tb.tbscan small{color:var(--ink);font-weight:600}
+.tb.tbscan:active .sc{transform:scale(.93)}
+.tabbar .tbi{position:absolute;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--acc);left:var(--l,0);right:var(--r,100%);transition:left .32s cubic-bezier(.3,.7,.2,1),right .32s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
+.tabbar .tbi.to-r{transition-delay:.06s,0s,0s}.tabbar .tbi.to-l{transition-delay:0s,.06s,0s}
+
+/* ---------- Toast (hell, über der Tab-Leiste) ---------- */
+.toast{position:fixed;left:50%;bottom:calc(var(--tbh,70px) + 78px);transform:translate(-50%,20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;max-width:90vw;text-align:center;pointer-events:none;display:flex;align-items:center}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .ta{margin-left:10px;background:none;border:0;color:#1d6b3f;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px}
+
+/* ---------- PC ---------- */
+@media (min-width:900px){
+  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:24px;align-items:end}
+  .money{margin-top:0}
+  .opt{max-width:680px}
+}
+
+/* ---------- Verschachtelte Ecken (konzentrischer Radius) ----------
+   innen = außen − Rahmen − Abstand; nie unter außen/2; Kreise bleiben rund. */
+.verdict .ib{border-radius:7px}        /* Kasten 14, Rahmen 1 + Abstand 12 → 7 (Minimum) */
+.face.back .boxes div{border-radius:9px} /* Karte 18, Rahmen 2 + Abstand 16 → 0 → Minimum 9 */
+details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 → 0 → Minimum 6 */
+.money button{border-radius:9px}       /* frei im Kopf, eigener Radius */
+.pgf{border-radius:12px}               /* füllt .pbx 12 ohne Abstand → 12 */
+</style>
+</head>
+<body>
+
+<header class="top" id="hdr">
+  <div class="pbx" id="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Heute versorgte Pflanzen">
+    <i class="pgf"></i>
+    <div class="pgt"><span><b id="cnt">0</b> von <span id="tot">0</span> Pflanzen versorgt</span><span class="pc" id="pct">–</span></div>
+    <div class="pgt pgd" id="pgDark" aria-hidden="true"></div>
+  </div>
+  <div class="money">
+    <button data-lv="all"><span>Pflanzen</span><b id="kAll">0</b></button>
+    <button data-lv="due"><span>Heute gießen</span><b id="kDue">0</b></button>
+    <button data-lv="bad"><span>Platz ungünstig</span><b id="kBad">0</b></button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="cvw" id="flatW"><canvas id="flat" aria-label="Draufsicht der Wohnung. Tippe auf einen Raum."></canvas></div>
+  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf „Scannen“, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
+  <div class="legend"><span><i style="background:var(--acc)"></i>Pflanze</span><span><i style="background:var(--water)"></i>heute gießen</span><span><i style="background:#ff7a66"></i>Standort ungünstig</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
+</main>
+
+<!-- Ebene: Raum mit Sonnensimulation -->
+<section class="layer" id="L-room" hidden aria-labelledby="rT">
+  <div class="rcv" id="rcvW"><canvas id="rcv" aria-label="Draufsicht des Raums mit Sonnenlicht"></canvas>
+    <h2 class="rtitle" id="rT">Raum</h2>
+    <button class="x rx" data-back aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="rinfo" id="sInfo"></div>
+    <div class="rhint" id="placeHint" hidden></div>
+  </div>
+  <div class="simbar">
+    <div class="seg" id="hSeg" role="group" aria-label="Höhe" hidden><button data-h="0">Boden</button><button data-h="1">Fensterbank</button><button data-h="2">Regal</button></div>
+    <div class="seg" id="dSeg" role="group" aria-label="Tag"><button data-d="today">Heute</button><button data-d="summer">21. Juni</button><button data-d="winter">21. Dez.</button></div>
+    <div class="trow"><button class="ib" id="play" aria-label="Sonnenlauf abspielen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button><input type="range" id="tRange" min="240" max="1320" step="5" aria-label="Uhrzeit"><span class="tm" id="tTxt">12:00</span><button class="ib" id="heatBtn" aria-pressed="false" aria-label="Sonnenstunden-Karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button></div>
+    <div id="verdictBox"></div>
+  </div>
+  <div class="foot" id="roomFoot" hidden><button class="ib" id="rfBack">Anderer Raum</button><button class="ib acc" id="rfMain">Standort prüfen</button></div>
+</section>
+
+<!-- Ebene: Pflanzenliste -->
+<section class="layer" id="L-list" hidden>
+  <div class="srow"><input id="q" type="search" maxlength="60" placeholder="Pflanze oder Raum suchen" aria-label="Suchen" autocomplete="off"><select id="sort" aria-label="Sortieren"><option value="due">Nach Gießen</option><option value="name">Nach Name</option><option value="room">Nach Raum</option></select></div>
+  <div class="lb" id="lvBody"><div class="sum" id="lvSum"></div><div id="lvList"></div></div>
+  <button class="totop" data-top aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
+</section>
+
+<!-- Ebene: Gießplan -->
+<section class="layer" id="L-water" hidden>
+  <div class="lb" id="wBody"></div>
+  <button class="totop" data-top aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
+</section>
+
+<!-- Ebene: Scannen / Anlegen -->
+<section class="layer" id="L-scan" hidden>
+  <div class="lh"><h2 id="scT">Neue Pflanze</h2><button class="x" data-back aria-label="Abbrechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="lb" id="scBody"></div>
+  <div class="foot" id="scFoot"></div>
+</section>
+
+<!-- Ebene: Optionen -->
+<section class="layer" id="L-opts" hidden>
+  <div class="lh"><h2>Optionen</h2></div>
+  <div class="lb opt" id="oBody"></div>
+</section>
+
+<!-- Detailkarte -->
+<div class="ov" id="ov" hidden></div>
+<div class="flip" id="flip" hidden><div class="in"><div class="face front" id="fFront"></div><div class="face back" id="fBack"></div></div></div>
+<button class="x ovx" id="ovx" hidden aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fPick" accept="image/*" hidden>
+
+<nav class="tabbar" id="tabbar" aria-label="Hauptnavigation">
+  <i class="tbi" aria-hidden="true"></i>
+  <button class="tb on" id="tHome" aria-label="Wohnung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v7H3M12 15v5M16 11h5"/></svg><small>Wohnung</small></button>
+  <button class="tb" id="tList" aria-label="Pflanzenliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg><small>Pflanzen</small></button>
+  <button class="tb tbscan" id="tScan" aria-label="Pflanze scannen"><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M12 17v-4M12 13c0-2.5 2-4.5 5-4.5 0 2.5-2 4.5-5 4.5zM12 14c0-2-1.6-3.6-4-3.6 0 2 1.6 3.6 4 3.6z"/></svg></span><small>Scannen</small></button>
+  <button class="tb" id="tWater" aria-label="Gießplan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><small>Gießplan</small></button>
+  <button class="tb" id="tOpts" aria-label="Optionen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><small>Optionen</small></button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+// ---- Sonnenstand (NOAA-Näherung) und Lichtberechnung ----
+const SUN=(()=>{
+  const rad=Math.PI/180;
+  // Sonnenstand für Datum (UTC) an lat/lon: {az: Grad ab Nord im Uhrzeigersinn, alt: Grad}
+  function pos(date,lat,lon){
+    const jd=date.getTime()/86400000+2440587.5, n=jd-2451545.0;
+    const L=(280.460+0.9856474*n)%360, g=((357.528+0.9856003*n)%360)*rad;
+    const lam=(L+1.915*Math.sin(g)+0.020*Math.sin(2*g))*rad, eps=(23.439-0.0000004*n)*rad;
+    const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)), dec=Math.asin(Math.sin(eps)*Math.sin(lam));
+    const gmst=(18.697374558+24.06570982441908*n)%24;
+    const ha=((gmst*15+lon)*rad-ra);
+    const la=lat*rad;
+    const alt=Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(ha));
+    const az=Math.atan2(-Math.sin(ha),Math.tan(dec)*Math.cos(la)-Math.sin(la)*Math.cos(ha));
+    return {az:((az/rad)+360)%360, alt:alt/rad};
+  }
+  // Richtung zur Sonne im Plan-Koordinatensystem (x rechts, y oben, z hoch). north = Peilung der +y-Achse
+  function dir(s,north){
+    const a=(s.az-north)*rad, c=Math.cos(s.alt*rad);
+    return [Math.sin(a)*c, Math.cos(a)*c, Math.sin(s.alt*rad)];
+  }
+  // Öffnungen, durch die Licht in den Raum fällt
+  function lights(plan,roomId){
+    return plan.windows.concat(plan.doors).filter(o=>o.room===roomId && (o.kind==='fenster'||o.glass));
+  }
+  // Außen-Normale einer Öffnung: zeigt vom Raum weg (Raum-Mittelpunkt als Referenz)
+  function outward(o,room){
+    const dx=o.b[0]-o.a[0], dy=o.b[1]-o.a[1], L=Math.hypot(dx,dy);
+    let nx=dy/L, ny=-dx/L;
+    const c=centroid(room.poly), mx=(o.a[0]+o.b[0])/2, my=(o.a[1]+o.b[1])/2;
+    if((c[0]-mx)*nx+(c[1]-my)*ny>0){nx=-nx;ny=-ny}
+    return [nx,ny];
+  }
+  function centroid(p){let x=0,y=0;p.forEach(q=>{x+=q[0];y+=q[1]});return [x/p.length,y/p.length]}
+  function inPoly(pt,p){let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])r=!r}return r}
+  // Hindernisse: waagrecht {h:z, x0,x1,y0,y1, tr} oder senkrecht {vy:y, x0,x1,z0,z1, tr} (tr = Lichtdurchlass 0..1)
+  function obst(pt,d,obs){
+    let f=1;
+    for(const o of obs||[]){
+      let t,hx,hy,hz;
+      if(o.h!=null){ if(Math.abs(d[2])<1e-6) continue; t=(o.h-pt[2])/d[2]; if(t<=0) continue;
+        hx=pt[0]+d[0]*t; hy=pt[1]+d[1]*t; if(hx>=o.x0&&hx<=o.x1&&hy>=o.y0&&hy<=o.y1) f*=o.tr; }
+      else if(o.vy!=null){ if(Math.abs(d[1])<1e-6) continue; t=(o.vy-pt[1])/d[1]; if(t<=0) continue;
+        hx=pt[0]+d[0]*t; hz=pt[2]+d[2]*t; if(hx>=o.x0&&hx<=o.x1&&hz>=o.z0&&hz<=o.z1) f*=o.tr; }
+      if(f<0.02) return 0;
+    }
+    return f;
+  }
+  // Direkte Sonne auf Punkt (x,y,z)? d = Sonnenrichtung. Liefert {id, f} (f = Anteil nach Hindernissen) oder null
+  function direct(pt,d,ops,room,obs){
+    if(d[2]<=0.01) return null;
+    if(room.outdoor){ if(d[0]<=0.02) return null; const f=obst(pt,d,obs); return f>0?{id:'Balkon',f}:null; }
+    for(const o of ops){
+      const n=o._n||(o._n=outward(o,room));
+      const dn=d[0]*n[0]+d[1]*n[1]; if(dn<=0.02) continue; // Sonne hinter der Wand
+      const t=((o.a[0]-pt[0])*n[0]+(o.a[1]-pt[1])*n[1])/dn; if(t<=0) continue;
+      const hx=pt[0]+d[0]*t, hy=pt[1]+d[1]*t, hz=pt[2]+d[2]*t;
+      const ex=o.b[0]-o.a[0], ey=o.b[1]-o.a[1], L2=ex*ex+ey*ey;
+      const u=((hx-o.a[0])*ex+(hy-o.a[1])*ey)/L2;
+      if(u<0||u>1||hz<o.z0||hz>o.z1) continue;
+      const f=obst(pt,d,obs); if(f>0) return {id:o.id,f};
+    }
+    return null;
+  }
+  // Himmelslicht-Anteil (sehr grobe Tageslichtquotient-Näherung) über Raumwinkel der Fenster
+  function skyFactor(pt,ops,room){
+    let f=0;
+    for(const o of ops){
+      const n=o._n||(o._n=outward(o,room));
+      const mx=(o.a[0]+o.b[0])/2, my=(o.a[1]+o.b[1])/2, mz=(o.z0+o.z1)/2;
+      const vx=mx-pt[0], vy=my-pt[1], vz=mz-pt[2], d=Math.hypot(vx,vy,vz);
+      const cosW=Math.max(0,(vx*n[0]+vy*n[1])/d);
+      const area=Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1])*(o.z1-o.z0);
+      const up=Math.max(0.15,(vz/d)+0.5); // höher liegende Fenster sehen mehr Himmel
+      f+=area*cosW*up/(Math.PI*d*d+area);
+    }
+    return Math.min(1,f*0.6); // 0.6 ≈ Glas + Rahmen
+  }
+  // Tagesauswertung für einen Punkt: Sonnenstunden und mittleres Licht (Lux) über den Tag
+  function day(plan,roomId,pt,date,opt){
+    const room=plan.rooms.find(r=>r.id===roomId); if(!room) return null;
+    const outdoor=!!room.outdoor;
+    const ops=lights(plan,roomId);
+    const m=plan.meta, base=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()));
+    let sunMin=0, luxSum=0, steps=0, hits={};
+    const sky=outdoor?0.5:skyFactor(pt,ops,room);
+    for(let mi=0;mi<1440;mi+=10){
+      const t=new Date(base.getTime()+mi*60000), s=pos(t,m.lat,m.lon); if(s.alt<=0) continue;
+      const d=dir(s,m.north); steps++;
+      const dhi=Math.min(20000,1000+18000*Math.sin(s.alt*rad)); // diffus außen
+      const dni=s.alt<3?0:100000*Math.pow(0.7,Math.pow(1/Math.sin(s.alt*rad),0.678)); // direkt
+      let lux=dhi*sky, id=null;
+      const h=direct(pt,d,ops,room,plan.obstacles);
+      if(h){ id=h.id; lux+=h.f*(outdoor?dni*d[2]:0.7*dni*Math.max(0.25,d[2])); sunMin+=10*h.f; hits[id]=(hits[id]||0)+10; }
+      luxSum+=lux;
+    }
+    return {sunH:sunMin/60, lux:steps?luxSum/steps:0, dayH:steps*10/60, hits};
+  }
+  return {pos,dir,lights,direct,day,skyFactor,inPoly,centroid,outward,rad};
+})();
+
+
+/* ---------- Pflegetabelle (eingebaut, pro Pflanze anpassbar) ----------
+   l = Lichtbereich [min,max] 1 Schatten · 2 Halbschatten · 3 hell ohne direkte Mittagssonne · 4 hell mit etwas Sonne · 5 sonnig
+   w = Gießabstand in Tagen [Sommer (Apr–Sep), Winter (Okt–Mär)], t = kurzer Pflegehinweis */
+const CARE={
+ 'dracaena trifasciata':{n:'Bogenhanf',l:[1,5],w:[14,28],t:'Erst gießen, wenn die Erde ganz trocken ist. Staunässe vermeiden.'},
+ 'sansevieria':{n:'Bogenhanf',l:[1,5],w:[14,28],t:'Erst gießen, wenn die Erde ganz trocken ist. Staunässe vermeiden.'},
+ 'zamioculcas':{n:'Glücksfeder',l:[1,4],w:[14,28],t:'Speichert Wasser in den Knollen. Lieber zu trocken als zu nass.'},
+ 'monstera':{n:'Monstera',l:[2,4],w:[7,12],t:'Obere 2–3 cm antrocknen lassen. Keine pralle Mittagssonne.'},
+ 'philodendron':{n:'Philodendron',l:[2,4],w:[7,12],t:'Gleichmäßig leicht feucht halten, oberste Schicht antrocknen lassen.'},
+ 'epipremnum':{n:'Efeutute',l:[1,4],w:[7,12],t:'Sehr robust. Gießen, wenn die Erde oben trocken ist.'},
+ 'scindapsus':{n:'Scindapsus',l:[2,4],w:[8,14],t:'Leicht antrocknen lassen, keine direkte Mittagssonne.'},
+ 'ficus elastica':{n:'Gummibaum',l:[3,5],w:[7,12],t:'Hell, gern etwas Sonne. Blätter ab und zu abwischen.'},
+ 'ficus lyrata':{n:'Geigenfeige',l:[3,5],w:[7,12],t:'Mag einen festen, hellen Platz. Standortwechsel vermeiden.'},
+ 'ficus benjamina':{n:'Birkenfeige',l:[3,4],w:[5,8],t:'Wirft bei Standortwechsel oder Zugluft Blätter ab.'},
+ 'ficus':{n:'Ficus',l:[3,5],w:[7,12],t:'Hell stellen, oberste Erde antrocknen lassen.'},
+ 'goeppertia':{n:'Korbmarante',l:[2,3],w:[4,7],t:'Gleichmäßig feucht, kalkarmes Wasser, keine direkte Sonne.'},
+ 'calathea':{n:'Korbmarante',l:[2,3],w:[4,7],t:'Gleichmäßig feucht, kalkarmes Wasser, keine direkte Sonne.'},
+ 'maranta':{n:'Pfeilwurz',l:[2,3],w:[4,7],t:'Feucht halten, hohe Luftfeuchtigkeit, keine direkte Sonne.'},
+ 'ctenanthe':{n:'Ctenanthe',l:[2,3],w:[4,7],t:'Feucht halten, keine direkte Sonne.'},
+ 'spathiphyllum':{n:'Einblatt',l:[1,3],w:[4,7],t:'Lässt die Blätter hängen, wenn sie Wasser braucht.'},
+ 'chlorophytum':{n:'Grünlilie',l:[2,4],w:[5,10],t:'Robust. Erde leicht feucht halten.'},
+ 'aloe':{n:'Aloe',l:[4,5],w:[14,28],t:'Sonnig, sehr sparsam gießen.'},
+ 'cactaceae':{n:'Kaktus',l:[5,5],w:[14,30],t:'Volle Sonne. Im Winter fast trocken halten.'},
+ 'crassulaceae':{n:'Sukkulente',l:[4,5],w:[10,21],t:'Sonnig, erst gießen, wenn die Erde ganz trocken ist.'},
+ 'crassula':{n:'Geldbaum',l:[4,5],w:[12,21],t:'Sonnig, sparsam gießen.'},
+ 'echeveria':{n:'Echeverie',l:[4,5],w:[10,21],t:'Sonnig, nicht in die Rosette gießen.'},
+ 'strelitzia':{n:'Paradiesvogelblume',l:[4,5],w:[7,12],t:'Viel Licht, im Sommer gern auf den Balkon.'},
+ 'howea':{n:'Kentiapalme',l:[2,4],w:[7,12],t:'Gleichmäßig leicht feucht, keine pralle Sonne.'},
+ 'dypsis':{n:'Goldfruchtpalme',l:[3,4],w:[5,9],t:'Hell ohne Mittagssonne, gleichmäßig feucht.'},
+ 'chamaedorea':{n:'Bergpalme',l:[1,3],w:[6,10],t:'Verträgt wenig Licht, leicht feucht halten.'},
+ 'yucca':{n:'Palmlilie',l:[4,5],w:[10,18],t:'Sonnig, zwischendurch abtrocknen lassen.'},
+ 'dracaena':{n:'Drachenbaum',l:[2,4],w:[8,14],t:'Oberste Erde abtrocknen lassen, keine Staunässe.'},
+ 'phalaenopsis':{n:'Orchidee',l:[3,3],w:[7,10],t:'Wurzeln 10 Minuten tauchen, danach gut abtropfen lassen.'},
+ 'anthurium':{n:'Flamingoblume',l:[3,3],w:[6,10],t:'Hell ohne direkte Sonne, kalkarm gießen.'},
+ 'pilea':{n:'Ufopflanze',l:[3,4],w:[7,12],t:'Hell, ab und zu drehen, damit sie gerade wächst.'},
+ 'peperomia':{n:'Peperomie',l:[2,4],w:[9,14],t:'Sparsam gießen, dicke Blätter speichern Wasser.'},
+ 'alocasia':{n:'Alocasia',l:[3,3],w:[5,9],t:'Hell, warm, gleichmäßig feucht, keine Staunässe.'},
+ 'aglaonema':{n:'Kolbenfaden',l:[1,3],w:[7,12],t:'Verträgt Schatten, leicht feucht halten.'},
+ 'dieffenbachia':{n:'Dieffenbachie',l:[2,3],w:[6,10],t:'Giftig. Hell ohne direkte Sonne.'},
+ 'hoya':{n:'Wachsblume',l:[3,4],w:[10,18],t:'Zwischendurch abtrocknen lassen, nicht umstellen, wenn sie Knospen hat.'},
+ 'schefflera':{n:'Strahlenaralie',l:[2,4],w:[7,12],t:'Robust, oberste Erde antrocknen lassen.'},
+ 'heptapleurum':{n:'Strahlenaralie',l:[2,4],w:[7,12],t:'Robust, oberste Erde antrocknen lassen.'},
+ 'nephrolepis':{n:'Schwertfarn',l:[2,3],w:[3,5],t:'Feucht halten, gern besprühen.'},
+ 'begonia':{n:'Begonie',l:[3,3],w:[5,8],t:'Nicht über die Blätter gießen.'},
+ 'hedera':{n:'Efeu',l:[2,4],w:[6,10],t:'Robust, mag es eher kühl.'},
+ 'tradescantia':{n:'Dreimasterblume',l:[3,4],w:[5,9],t:'Hell, für kräftige Farbe etwas Sonne.'},
+ 'syngonium':{n:'Purpurtute',l:[2,4],w:[6,10],t:'Leicht feucht halten.'},
+ 'rhipsalis':{n:'Rutenkaktus',l:[2,4],w:[7,12],t:'Halbschattig, zwischendurch antrocknen lassen.'},
+ 'beaucarnea':{n:'Elefantenfuß',l:[4,5],w:[14,28],t:'Sonnig, sehr sparsam gießen.'},
+ 'asparagus':{n:'Zierspargel',l:[3,4],w:[5,9],t:'Gleichmäßig leicht feucht.'},
+ 'guzmania':{n:'Bromelie',l:[3,3],w:[7,10],t:'In den Trichter gießen, Erde nur leicht feucht.'},
+ 'ocimum':{n:'Basilikum',l:[5,5],w:[2,3],t:'Sonnig, täglich prüfen, von unten gießen.'},
+ 'salvia rosmarinus':{n:'Rosmarin',l:[5,5],w:[5,8],t:'Sonnig, zwischendurch abtrocknen lassen.'},
+ 'olea':{n:'Olivenbaum',l:[5,5],w:[6,12],t:'Volle Sonne, im Winter hell und kühl.'},
+ 'citrus':{n:'Zitrusbaum',l:[5,5],w:[5,9],t:'Volle Sonne, kalkarm gießen.'},
+ 'musa':{n:'Bananenpflanze',l:[4,5],w:[4,7],t:'Viel Licht und Wasser im Sommer.'},
+ 'lavandula':{n:'Lavendel',l:[5,5],w:[6,12],t:'Volle Sonne, eher trocken.'},
+ 'pelargonium':{n:'Geranie',l:[5,5],w:[3,10],t:'Sonnig, Verblühtes abschneiden.'},
+ 'solanum lycopersicum':{n:'Tomate',l:[5,5],w:[1,7],t:'Sonnig, im Sommer täglich gießen.'},
+};
+const CARE_DEF={n:'Unbekannte Pflanze',l:[2,4],w:[7,12],t:'Standardwerte. Bitte bei Bedarf anpassen.'};
+function careFor(sci,genus,family){
+  const s=(sci||'').toLowerCase().split(' ').slice(0,2).join(' '), g=(genus||'').toLowerCase(), f=(family||'').toLowerCase();
+  return CARE[s]||CARE[g]||CARE[f]||null;
+}
+
+
+const PLAN={"walls":[[-9.91,7.655,-7.727,7.914],[-7.606,7.639,-3.142,7.914],[-3.023,7.634,-0.043,7.914],[-8.532,-1.078,-8.41,3.113],[-8.66,-2.621,-8.41,-1.328],[-7.606,4.676,-4.52,4.798],[-9.659,4.677,-7.728,4.8],[-0.365,-1.417,-0.043,3.268],[-0.294,6.842,-0.043,7.914],[-0.348,3.268,-0.043,6.721],[-12.23,-1.328,-11.98,3.31],[-8.66,-2.621,-4.049,-2.369],[-9.91,3.06,-9.659,7.914],[-4.642,4.797,-4.52,7.639],[-4.641,3.113,-4.519,4.676],[-4.519,2.994,-0.346,3.126],[-4.299,-1.417,-0.116,-1.162],[-8.532,2.993,-4.641,3.113],[-12.23,-1.328,-8.41,-1.078],[-7.727,5.125,-7.606,7.914],[-7.728,4.677,-7.606,5.004],[-3.143,6.718,-0.043,6.842],[-12.23,3.06,-9.659,3.31],[-4.299,-2.619,-4.049,-1.162],[-3.143,6.718,-3.023,7.914],[-8.51,6.75,-8.389,7.655],[-8.51,6.75,-7.727,6.871],[-8.509,5.004,-7.606,5.125],[-5.361,5.015,-4.642,5.136],[-5.361,4.798,-5.24,5.136],[-8.509,4.8,-8.388,5.125],[-3.982,2.898,-3.86,2.998]],"windows":[{"kind":"fenster","a":[-9.661,7.791],"b":[-8.685,7.791],"z0":0.87,"z1":2.15,"id":"F1","room":"E"},{"kind":"fenster","a":[-6.772,7.783],"b":[-5.34,7.783],"z0":0.85,"z1":2.26,"id":"F2","room":"D"},{"kind":"fenster","a":[-8.535,-2.321],"b":[-8.535,-1.813],"z0":0.93,"z1":2.22,"id":"F3","room":"B"},{"kind":"fenster","a":[-0.227,1.129],"b":[-0.227,2.311],"z0":0.96,"z1":2.4,"id":"F4","room":"B"},{"kind":"fenster","a":[-0.195,4.075],"b":[-0.195,5.709],"z0":0.97,"z1":2.35,"id":"F5","room":"F"},{"kind":"fenster","a":[-12.105,-0.568],"b":[-12.105,2.08],"z0":0.88,"z1":2.21,"id":"F6","room":"A"},{"kind":"fenster","a":[-7.917,-2.495],"b":[-4.711,-2.495],"z0":0.85,"z1":2.39,"id":"F7","room":"B"},{"kind":"fenster","a":[-4.174,-2.24],"b":[-4.174,-1.696],"z0":0.96,"z1":2.16,"id":"F8","room":"B"}],"doors":[{"kind":"tuer","a":[-6.415,4.737],"b":[-5.589,4.737],"z0":0.0,"z1":2.0,"id":"T1"},{"kind":"tuer","a":[-9.56,4.739],"b":[-8.838,4.739],"z0":0.0,"z1":2.02,"id":"T2"},{"kind":"tuer","a":[-0.233,-0.134],"b":[-0.233,0.978],"z0":0.0,"z1":2.47,"id":"T3","room":"B","glass":true},{"kind":"tuer","a":[-0.196,5.783],"b":[-0.196,6.365],"z0":0.0,"z1":2.01,"id":"T4","room":"F","glass":true},{"kind":"tuer","a":[-9.784,3.669],"b":[-9.784,4.485],"z0":0.0,"z1":2.02,"id":"T5"},{"kind":"tuer","a":[-4.58,3.672],"b":[-4.58,4.532],"z0":0.0,"z1":2.02,"id":"T6"},{"kind":"tuer","a":[-5.706,3.054],"b":[-4.73,3.054],"z0":0.0,"z1":2.05,"id":"T7"},{"kind":"tuer","id":"T8","a":[-9.6,3.085],"b":[-8.6,3.085],"z0":0,"z1":2.0,"note":"laut Benedikt, Breite aus Wand\u00f6ffnung"},{"kind":"tuer","id":"T9","a":[-1.05,6.78],"b":[-0.35,6.78],"z0":0,"z1":2.0,"note":"Glast\u00fcr, Lage/Breite vorl\u00e4ufig","drawGlass":true}],"rooms":[{"id":"A","name":"Arbeitszimmer","poly":[[-11.98,-1.08],[-8.53,-1.08],[-8.53,3.06],[-11.98,3.06]]},{"id":"B","name":"Wohn-/Esszimmer","poly":[[-8.41,-2.37],[-4.3,-2.37],[-4.3,-1.16],[-0.36,-1.16],[-0.36,2.99],[-8.41,2.99]],"lab":[-8.41,-1.16,-0.36,2.99]},{"id":"C","name":"Flur","poly":[[-9.66,3.11],[-4.64,3.11],[-4.64,4.68],[-9.66,4.68]]},{"id":"D","name":"K\u00fcche","poly":[[-7.61,4.8],[-4.64,4.8],[-4.64,7.63],[-7.61,7.63]]},{"id":"E","name":"Gro\u00dfes Bad","poly":[[-9.66,4.8],[-7.73,4.8],[-7.73,7.66],[-9.66,7.66]]},{"id":"F","name":"Schlafzimmer","poly":[[-4.52,3.13],[-0.35,3.13],[-0.35,6.72],[-3.14,6.72],[-3.14,7.63],[-4.52,7.63]],"lab":[-4.52,3.13,-0.35,6.72]},{"id":"G","name":"Kleines Bad","poly":[[-3.02,6.84],[-0.29,6.84],[-0.29,7.63],[-3.02,7.63]]},{"id":"K","name":"Balkon","poly":[[-0.04,-0.2],[1.36,-0.2],[1.36,6.8],[-0.04,6.8]],"outdoor":true}],"meta":{"north":10,"lat":51.49,"lon":7.44,"height":2.64,"src":"magicplan IFC 19.12.2026"},"obstacles":[{"h":2.85,"x0":-0.04,"x1":0.96,"y0":1.3,"y1":5.3,"tr":0,"note":"Balkon oben, 4 x 1 m, mittig"},{"vy":6.8,"x0":-0.04,"x1":1.36,"z0":0,"z1":2.0,"tr":0.6,"note":"Sichtschutz 1,2 x 2 m, lichtdurchl\u00e4ssig"}]};
+const PFX='pp';
+const ROOMS=PLAN.rooms, RID=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
+const HEIGHTS=[{z:0.3,n:'Boden'},{z:0.9,n:'Fensterbank/Tisch'},{z:1.6,n:'Regal oben'}];
+const LVL=['','schattig','halbschattig','hell ohne Mittagssonne','hell mit etwas Sonne','sonnig'];
+
+/* ---------- Anfragen begrenzen (Rate Limiting) ----------
+   Jeder externe Dienst hier UND in der CSP. Bei 429/503 oder GitHub-Limit Pause, max. 3 Wiederholungen. */
+const RL={'api.github.com':{max:5,per:1000},'my-api.plantnet.org':{max:2,per:3000}};
+const _fetch=window.fetch.bind(window),rlQ={};let ghLimitUntil=0;
+async function rlWait(h){const r=RL[h],q=rlQ[h]||(rlQ[h]=[]);
+  for(;;){const now=Date.now();while(q.length&&now-q[0]>=r.per)q.shift();if(q.length<r.max){q.push(now);return}
+    await new Promise(res=>setTimeout(res,r.per-(now-q[0])+5))}}
+window.fetch=async function(input,init){
+  let h='';try{h=new URL(typeof input==='string'?input:input.url,location.href).hostname}catch(e){}
+  if(!RL[h])return _fetch(input,init);
+  for(let a=0;;a++){
+    await rlWait(h);const r=await _fetch(input,init);
+    const gl=h==='api.github.com'&&(r.status===403||r.status===429)&&r.headers.get('x-ratelimit-remaining')==='0';
+    if(gl){const rs=+r.headers.get('x-ratelimit-reset');ghLimitUntil=rs?rs*1000:Date.now()+60000}
+    if((r.status===503||gl||(r.status===429&&h!=='my-api.plantnet.org'))&&a<3){
+      let w=(+r.headers.get('retry-after')||0)*1000;if(gl)w=Math.max(w,ghLimitUntil-Date.now());
+      if(w>20000)return r;await new Promise(res=>setTimeout(res,w||800*2**a));continue}
+    return r;
+  }
+};
+const cd={};function cooldown(k,ms){const n=Date.now();if(cd[k]&&n-cd[k]<ms){toast(`Wieder möglich in ${Math.ceil((ms-(n-cd[k]))/1000)} s`);return false}cd[k]=n;return true}
+
+/* ---------- Helfer ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okImg=u=>typeof u==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)&&u.length<40000; // nur eigene Vorschaubilder
+const LS={get(k,d){try{const v=localStorage.getItem(PFX+'.'+k);return v?JSON.parse(v):d}catch(e){return d}},
+          set(k,v){try{localStorage.setItem(PFX+'.'+k,JSON.stringify(v))}catch(e){toast('Speicher voll – Sicherung empfohlen')}},
+          del(k){try{localStorage.removeItem(PFX+'.'+k)}catch(e){}}};
+const num=(v,min,max,dp=2)=>{v=+v;if(!Number.isFinite(v))return min;v=Math.min(max,Math.max(min,v));const f=10**dp;return Math.round(v*f)/f};
+const int=(v,min,max)=>num(v,min,max,0);
+const str=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+const okDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';
+const normS=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').trim();
+const dFmt=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'short'});
+const pad=n=>String(n).padStart(2,'0');
+const isoDay=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>isoDay(new Date());
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseDay(s);d.setDate(d.getDate()+n);return isoDay(d)};
+const diffDays=(a,b)=>Math.round((parseDay(a)-parseDay(b))/86400000);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function haptic(ms){try{navigator.vibrate&&navigator.vibrate(ms||10)}catch(e){}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+function toastAct(m,label,fn,ms){const t=$('#toast');t.textContent=m;const b=document.createElement('button');b.className='ta';b.textContent=label;
+  b.onclick=()=>{t.classList.remove('on');clearTimeout(tt);fn()};t.appendChild(b);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms||7000)}
+function holdBtn(el,label,action){
+  let t=null;const cancel=()=>{clearTimeout(t);t=null;el.classList.remove('ing')};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('ing');t=setTimeout(()=>{el.classList.remove('ing');t=null;haptic(20);action()},1000)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>{if(t){cancel();toast(label)}}));
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action()}});
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
+
+/* ---------- Daten bereinigen: ALLES von außen läuft hier durch ---------- */
+const LV=v=>int(v,1,5);
+function cleanP(x){
+  if(!x||typeof x!=='object')return null;
+  const room=RID[x.room]?x.room:'';
+  const l=Array.isArray(x.l)?x.l:[2,4], w=Array.isArray(x.w)?x.w:[7,12];
+  const p={n:str(x.n,60)||'Pflanze',sci:str(x.sci,100),gen:str(x.gen,60),fam:str(x.fam,60),room,
+    x:num(x.x,-20,20),y:num(x.y,-20,20),h:int(x.h,0,2),l:[LV(l[0]),LV(l[1])],w:[int(w[0],1,60),int(w[1],1,90)],
+    t:str(x.t,300),note:str(x.note,300),last:okDate(x.last),add:okDate(x.add),img:okImg(x.img)?x.img:'',
+    ok:['ok','dunkel','hell'].includes(x.ok)?x.ok:'',sunH:num(x.sunH,0,24,1),lux:int(x.lux,0,200000)};
+  if(p.l[0]>p.l[1])p.l=[p.l[1],p.l[0]];
+  return p;
+}
+const okEndpoint=u=>typeof u==='string'&&u.length<800&&/^https:\/\/[a-z0-9.-]+\.(push\.apple\.com|googleapis\.com|mozilla\.com|windows\.com|mozaws\.net)\//i.test(u);
+const okB64u=(s,min,max)=>typeof s==='string'&&s.length>=min&&s.length<=max&&/^[A-Za-z0-9_\-=]+$/.test(s);
+function cleanPush(x){
+  const o={sub:null,pub:'',subPub:'',hour:9};if(!x||typeof x!=='object')return o;
+  if(x.sub&&okEndpoint(x.sub.endpoint)&&x.sub.keys&&okB64u(x.sub.keys.p256dh,40,200)&&okB64u(x.sub.keys.auth,8,60))
+    o.sub={endpoint:x.sub.endpoint,keys:{p256dh:x.sub.keys.p256dh,auth:x.sub.keys.auth}};
+  if(okB64u(x.pub,80,100))o.pub=x.pub;
+  if(okB64u(x.subPub,80,100))o.subPub=x.subPub;
+  o.hour=int(x.hour??9,5,22);
+  return o;
+}
+function cleanS(s){
+  const o={v:1,plants:{},push:cleanPush(null)};if(!s||typeof s!=='object')return o;
+  const it=s.plants&&typeof s.plants==='object'?s.plants:{};
+  for(const id of Object.keys(it).slice(0,500)){if(!/^[a-z0-9]{6,24}$/.test(id))continue;const p=cleanP(it[id]);if(p)o.plants[id]=p}
+  o.push=cleanPush(s.push);
+  return o;
+}
+
+/* ---------- Zustand ---------- */
+let S=cleanS(LS.get('state',{}));
+let CFG=LS.get('cfg',{}); // {user,repo,tok,pnKey} – Schlüssel nur lokal, nie in Sicherung/Sync
+let dirty=new Set(LS.get('dirty',[]));
+let sha=null;
+function saveLocal(){LS.set('state',S);LS.set('dirty',[...dirty])}
+function change(key){dirty.add(key);saveLocal();renderAll();schedulePush()}
+
+/* ---------- Gießlogik (identisch im GitHub-Job send.mjs) ---------- */
+const summer=d=>{const m=(d||new Date()).getMonth()+1;return m>=4&&m<=9};
+function interval(p){let i=summer()?p.w[0]:p.w[1];if(p.ok==='hell')i*=.85;else if(p.ok==='dunkel')i*=1.15;return Math.max(1,Math.round(i))}
+function nextDay(p){return p.last?addDays(p.last,interval(p)):today()}
+function dueIn(p){return diffDays(nextDay(p),today())}
+const isDue=p=>dueIn(p)<=0;
+function dueTxt(p){const d=dueIn(p);return d<0?`seit ${-d} ${-d===1?'Tag':'Tagen'} fällig`:d===0?'heute gießen':d===1?'morgen':`in ${d} Tagen`}
+
+/* ---------- Sync über GitHub (privates Daten-Repo, Zweig "sync", Datei state.json) ---------- */
+const BR='sync';
+const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{1,100}$/.test(r||''),okTok=t=>/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/.test(t||'');
+const connected=()=>okUser(CFG.user)&&okRepo(CFG.repo)&&okTok(CFG.tok);
+let syncState={cls:'',txt:'Nur lokal'};
+function syncUI(cls,txt){syncState={cls,txt};const e=$('#oSync');if(e){e.className='sync '+(cls||'');e.lastElementChild.textContent=txt}}
+function ghErr(s){return s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden':'GitHub-Fehler '+s}
+async function gh(path,opt={}){
+  const r=await fetch(`https://api.github.com/repos/${CFG.user}/${CFG.repo}${path}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+CFG.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}});
+  let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j};
+}
+const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+async function ensureBranch(){
+  const b=await gh('/branches/'+BR);if(b.ok)return;
+  const repo=await gh('');if(!repo.ok)throw Object.assign(new Error(ghErr(repo.status)),{status:repo.status});
+  const ref=await gh('/git/ref/heads/'+repo.j.default_branch);
+  if(!ref.ok)throw Object.assign(new Error('Repository ist leer – bitte mit README anlegen'),{status:ref.status});
+  await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+BR,sha:ref.j.object.sha})});
+}
+async function readFile(n){const r=await gh(`/contents/${n}?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error(ghErr(r.status)),{status:r.status});return{sha:r.j.sha,data:JSON.parse(b64d(r.j.content))}}
+async function writeFile(n,data,prev,msg){const r=await gh(`/contents/${n}`,{method:'PUT',body:JSON.stringify({message:msg,branch:BR,content:b64e(JSON.stringify(data)),...(prev?{sha:prev}:{})})});if(r.ok)return r.j.content.sha;throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
+function merge(remote){
+  const m=cleanS(remote);
+  for(const k of dirty){
+    if(k==='push')m.push=S.push;
+    else if(k.startsWith('p:')){const id=k.slice(2);if(S.plants[id])m.plants[id]=S.plants[id];else delete m.plants[id]}
+  }
+  S=m;
+}
+let pushT=null,pushing=false,again=false;
+function schedulePush(){if(!connected()){syncUI('','Nur lokal');return}syncUI('busy','Ungespeichert …');clearTimeout(pushT);pushT=setTimeout(pushState,1500)}
+async function pullState(){
+  if(!connected())return;syncUI('busy','Lade …');
+  try{await ensureBranch();const f=await readFile('state.json');
+    if(f){sha=f.sha;merge(f.data);saveLocal();renderAll()}else{Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push')}
+    if(dirty.size)await pushState();else syncUI('ok','Synchronisiert');
+  }catch(e){syncUI('err',e.message)}
+}
+async function pushState(){
+  if(!connected())return;if(pushing){again=true;return}
+  pushing=true;const sending=new Set(dirty);dirty.clear();saveLocal();syncUI('busy','Speichere …');
+  try{
+    for(let t=0;t<3;t++){
+      try{sha=await writeFile('state.json',{...S,at:new Date().toISOString()},sha,'Pflanzen aktualisiert');syncUI('ok','Synchronisiert');break}
+      catch(e){if(e.status!==409&&e.status!==422||t===2)throw e;
+        sending.forEach(k=>dirty.add(k));const f=await readFile('state.json');sha=f?f.sha:null;if(f){merge(f.data);renderAll()}
+        dirty.forEach(k=>sending.add(k));dirty.clear()}
+    }
+  }catch(e){sending.forEach(k=>dirty.add(k));saveLocal();syncUI('err','Nicht gespeichert – '+e.message)}
+  finally{pushing=false;if(again){again=false;pushState()}}
+}
+
+/* ---------- Licht: Bewertung eines Platzes ---------- */
+const DAYS={equi:()=>new Date(Date.UTC(new Date().getFullYear(),2,20)),summer:()=>new Date(Date.UTC(new Date().getFullYear(),5,21)),winter:()=>new Date(Date.UTC(new Date().getFullYear(),11,21))};
+function spotLevel(r){if(!r)return 1;if(r.sunH>=4&&r.lux>=8000)return 5;if(r.sunH>=1.5||r.lux>=5000)return 4;if(r.lux>=2500)return 3;if(r.lux>=1000)return 2;return 1}
+function assess(room,x,y,h,l){
+  const pt=[x,y,HEIGHTS[h].z];
+  const eq=SUN.day(PLAN,room,pt,DAYS.equi()),su=SUN.day(PLAN,room,pt,DAYS.summer()),wi=SUN.day(PLAN,room,pt,DAYS.winter());
+  const lv=spotLevel(eq),lvS=spotLevel(su),lvW=spotLevel(wi);
+  let ok='ok';if(lv<l[0])ok='dunkel';else if(lv>l[1]||(l[1]<=3&&su.sunH>3))ok='hell';
+  return {ok,lv,lvS,lvW,eq,su,wi,winterLow:lvW<l[0]-1};
+}
+function verdictText(a,p){
+  const L=x=>LVL[x],like=`${p.n} mag es ${L(p.l[0])}${p.l[1]!==p.l[0]?' bis '+L(p.l[1]):''}.`;
+  if(a.ok==='hell'&&a.lv<=p.l[1])return `Im Sommer ${a.su.sunH.toFixed(1).replace('.',',')} h direkte Sonne, das ist zu viel. ${like}`;
+  return `Der Platz ist ${L(a.lv)}. ${like}`;
+}
+// Besseren Platz suchen (in Häppchen, damit die Oberfläche flüssig bleibt)
+async function findBetter(p,h,cur){
+  const outdoorOk=summer();
+  const cands=[];
+  for(const r of ROOMS){if(r.outdoor&&!outdoorOk)continue;if(!r.outdoor&&!SUN.lights(PLAN,r.id).length)continue;
+    const xs=r.poly.map(q=>q[0]),ys=r.poly.map(q=>q[1]);
+    for(let x=Math.min(...xs)+.25;x<Math.max(...xs)-.2;x+=.35)for(let y=Math.min(...ys)+.25;y<Math.max(...ys)-.2;y+=.35){
+      if(![[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]].every(o=>SUN.inPoly([x+o[0],y+o[1]],r.poly)))continue;cands.push([r.id,x,y])}}
+  let best=null,i=0;
+  for(const c of cands){
+    const a=assess(c[0],c[1],c[2],h,p.l);
+    const mid=(p.l[0]+p.l[1])/2,score=(a.ok==='ok'?0:10)+Math.abs(a.lv-mid)+(a.winterLow?2:0)+(c[0]===cur.room?0:.6)+Math.hypot(c[1]-cur.x,c[2]-cur.y)*.04;
+    if(!best||score<best.score)best={room:c[0],x:c[1],y:c[2],a,score};
+    if(++i%40===0)await new Promise(r=>setTimeout(r,0));
+  }
+  return best&&best.a.ok==='ok'?best:null;
+}
+
+/* ---------- Zeichnen: gemeinsame Helfer ---------- */
+function fitCanvas(cv){const r=cv.getBoundingClientRect(),dpr=Math.min(3,devicePixelRatio||1);
+  if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return {c,w:r.width,h:r.height}}
+// Ansicht: Plan → Bildschirm. Im Hochformat um 90° gedreht (Balkon/Osten oben), damit die Wohnung größer ist.
+const ROT=()=>innerHeight>innerWidth*1.05;
+function makeView(b,w,h,padPx,rot){const bw=b[2]-b[0],bh=b[3]-b[1];
+  const s=rot?Math.min((w-2*padPx)/bh,(h-2*padPx)/bw):Math.min((w-2*padPx)/bw,(h-2*padPx)/bh);
+  let ox,oy;
+  if(rot){ox=(w-bh*s)/2+b[3]*s;oy=(h-bw*s)/2+b[2]*s}else{ox=(w-bw*s)/2-b[0]*s;oy=(h-bh*s)/2+b[3]*s}
+  const P=rot?(x,y)=>[ox-y*s,oy-x*s]:(x,y)=>[ox+x*s,oy-y*s];
+  const D=rot?(dx,dy)=>[-dy,-dx]:(dx,dy)=>[dx,-dy]; // Richtung Plan → Bildschirm
+  const inv=rot?(sx,sy)=>[(oy-sy)/s,(ox-sx)/s]:(sx,sy)=>[(sx-ox)/s,(oy-sy)/s];
+  return {s,P,D,inv,rot}}
+function polyPath(c,v,p){c.beginPath();p.forEach((q,i)=>{const [X,Y]=v.P(q[0],q[1]);i?c.lineTo(X,Y):c.moveTo(X,Y)});c.closePath()}
+function rectPath(c,v,x0,y0,x1,y1){polyPath(c,v,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]])}
+function line(c,v,a,b){const A=v.P(a[0],a[1]),B=v.P(b[0],b[1]);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.stroke()}
+function cellFill(c,v,x,y,cs){const A=v.P(x,y),B=v.P(x+cs,y+cs);c.fillRect(Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.abs(B[0]-A[0])+.6,Math.abs(B[1]-A[1])+.6)}
+function bboxOf(pts){const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
+const FLAT_B=(()=>{const all=ROOMS.flatMap(r=>r.poly);PLAN.walls.forEach(w=>{all.push([w[0],w[1]],[w[2],w[3]])});return bboxOf(all)})();
+function drawStructure(c,v,opt){
+  if(!(opt&&opt.noFill))for(const r of ROOMS){polyPath(c,v,r.poly);c.fillStyle=r.outdoor?'#101a12':(opt&&opt.room===r.id?'#1a1e28':'#141720');c.fill();
+    if(r.outdoor){c.save();c.clip();c.strokeStyle='#1c2a1f';c.lineWidth=1;const b=bboxOf(r.poly);for(let k=-40;k<40;k++)line(c,v,[b[0]+k*.25,b[1]],[b[0]+k*.25+12,b[1]+12]);c.restore()}}
+  for(const o of PLAN.obstacles||[]){c.setLineDash([4,4]);c.strokeStyle='#5a6070';c.lineWidth=1;
+    if(o.h!=null){rectPath(c,v,o.x0,o.y0,o.x1,o.y1);c.stroke()}else{c.lineWidth=3;line(c,v,[o.x0,o.vy],[o.x1,o.vy])}
+    c.setLineDash([])}
+  c.fillStyle='#3a3f4b';for(const w of PLAN.walls){rectPath(c,v,w[0],w[1],w[2],w[3]);c.fill()}
+  for(const d of PLAN.doors){const gl=d.glass||d.drawGlass;c.strokeStyle=gl?'#6db7ff':'#0b0c10';c.lineWidth=Math.max(3,.14*v.s);line(c,v,d.a,d.b);
+    if(!gl){c.strokeStyle='#8a6a3a';c.lineWidth=1.5;line(c,v,d.a,d.b)}}
+  c.strokeStyle='#6db7ff';c.lineWidth=Math.max(3,.1*v.s);c.lineCap='butt';
+  for(const f of PLAN.windows)line(c,v,f.a,f.b);
+}
+function drawNorth(c,v,x,y){const a=-PLAN.meta.north*Math.PI/180,nv=v.D(Math.sin(a),Math.cos(a)),ang=Math.atan2(nv[0],-nv[1]);
+  c.save();c.translate(x,y);c.rotate(ang);
+  c.fillStyle='#1a1d26';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
+  c.fillStyle='#9aa1ad';c.beginPath();c.moveTo(0,12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
+  c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
+function plantDot(c,v,p,sel){const [X,Y]=v.P(p.x,p.y),r=sel?11:9;
+  if(isDue(p)){c.strokeStyle='#4aa3ff';c.lineWidth=3;c.beginPath();c.arc(X,Y,r+4,0,7);c.stroke()}
+  c.fillStyle=p.ok&&p.ok!=='ok'?'#ff7a66':'#5fd38d';c.beginPath();c.arc(X,Y,r,0,7);c.fill();
+  c.strokeStyle='#06170d';c.lineWidth=1.6;c.beginPath();c.moveTo(X,Y+5);c.lineTo(X,Y-1);c.moveTo(X,Y);c.quadraticCurveTo(X+1,Y-6,X+6,Y-6);c.quadraticCurveTo(X+5,Y-1,X,Y);c.stroke()}
+
+/* ---------- Wohnung (Draufsicht gesamt) ---------- */
+let flatV=null;
+function drawFlat(){
+  const cv=$('#flat');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
+  const v=flatV=makeView(FLAT_B,w,h,20,ROT());drawStructure(c,v);
+  c.textAlign='center';c.textBaseline='middle';
+  c.textAlign='left';c.textBaseline='top';
+  for(const r of ROOMS){const L=r.lab,sp=(L?[[L[0],L[1]],[L[2],L[1]],[L[2],L[3]],[L[0],L[3]]]:r.poly).map(q=>v.P(q[0],q[1])),b=bboxOf(sp),bw=b[2]-b[0]-12;
+    let fs=13;c.font=`500 ${fs}px Rubik,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px Rubik,sans-serif`}
+    if(c.measureText(r.name).width>bw){ // schmaler Raum: senkrecht beschriften
+      const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px Rubik,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
+      c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);c.fillStyle='#c6cad3';c.fillText(r.name,0,0);c.restore();continue}
+    // Beschriftung oben links im Raum (bei L-Form im ersten Punkt, der im Raum liegt)
+    c.fillStyle='#c6cad3';c.fillText(r.name,b[0]+7,b[1]+(r.outdoor?6:8))}
+  Object.values(S.plants).forEach(p=>{if(p.room)plantDot(c,v,p)});
+  drawNorth(c,v,w-28,30);
+}
+function tapFlat(e){
+  const r=$('#flat').getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;if(!flatV)return;
+  let hit=null,bd=22;for(const [id,p] of Object.entries(S.plants)){if(!p.room)continue;const [X,Y]=flatV.P(p.x,p.y);const d=Math.hypot(X-sx,Y-sy);if(d<bd){bd=d;hit=id}}
+  if(hit){openCard(hit,null,{x:e.clientX,y:e.clientY});return}
+  const [x,y]=flatV.inv(sx,sy);const room=ROOMS.find(q=>SUN.inPoly([x,y],q.poly));
+  if(room){setOrigin(e.clientX,e.clientY);openRoom(room.id,{})}
+}
+
+/* ---------- Raum mit Sonnensimulation ---------- */
+const RS={room:null,dmode:'today',min:720,play:null,heat:false,heatCache:{},place:null,mark:null,sugg:null,onPlace:null};
+function simDate(){const n=new Date(),y=n.getFullYear();const d=RS.dmode==='summer'?new Date(y,5,21):RS.dmode==='winter'?new Date(y,11,21):new Date(y,n.getMonth(),n.getDate());
+  d.setHours(0,RS.min,0,0);return d}
+function roomBox(r){const b=bboxOf(r.poly);const m=r.outdoor?.3:.55;return [b[0]-m,b[1]-m,b[2]+m,b[3]+m]}
+let roomV=null;
+function drawRoom(){
+  const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
+  const v=roomV=makeView(roomBox(r),w,h,30,ROT());
+  c.save();c.globalAlpha=.35;drawStructure(c,v,{room:r.id});c.restore();
+  polyPath(c,v,r.poly);c.fillStyle='#1a1e28';c.fill();
+  const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id);
+  const z=RS.place?HEIGHTS[RS.place.h].z:.05;
+  c.save();polyPath(c,v,r.poly);c.clip();
+  if(RS.heat){ // Sonnenstunden-Karte
+    const key=r.id+RS.dmode+z,cell=.25;let hm=RS.heatCache[key];
+    if(!hm){hm=[];const b=bboxOf(r.poly),day=new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()));
+      for(let x=b[0];x<b[2];x+=cell)for(let y=b[1];y<b[3];y+=cell){const pt=[x+cell/2,y+cell/2,z];if(!SUN.inPoly(pt,r.poly))continue;const a=SUN.day(PLAN,r.id,pt,day);hm.push([x,y,a.sunH])}
+      RS.heatCache[key]=hm}
+    for(const [x,y,sh] of hm){const k=Math.min(1,sh/6);c.fillStyle=`rgba(${Math.round(40+215*k)},${Math.round(50+157*k)},${Math.round(80-6*k)},${.25+.55*k})`;cellFill(c,v,x,y,cell)}
+  }else if(s.alt>0){ // Sonnenflecken
+    const b=bboxOf(r.poly),cell=Math.max(.04,4/v.s);
+    for(let x=b[0];x<b[2];x+=cell)for(let y=b[1];y<b[3];y+=cell){const pt=[x+cell/2,y+cell/2,z];const hit=SUN.direct(pt,d,ops,r,PLAN.obstacles);
+      if(hit){c.fillStyle=`rgba(255,207,74,${.18+.5*hit.f*Math.min(1,s.alt/25+.3)})`;cellFill(c,v,x,y,cell)}}
+  }
+  c.restore();
+  drawStructure(c,v,{room:r.id,noFill:true});
+  // Sonne am Rand in ihrer Richtung + Strahlen zu beleuchteten Öffnungen
+  const sd=v.D(d[0],d[1]),L=Math.hypot(sd[0],sd[1])||1,cx=w/2,cy=h/2,R=Math.min(w,h)/2-20,sx=cx+sd[0]/L*R,sy=cy+sd[1]/L*R;
+  if(s.alt>0){
+    for(const o of r.outdoor?[]:ops){const n=SUN.outward(o,r);if(d[0]*n[0]+d[1]*n[1]<=.02)continue;const [mx,my]=v.P((o.a[0]+o.b[0])/2,(o.a[1]+o.b[1])/2);
+      c.strokeStyle='#ffcf4a55';c.lineWidth=2;c.setLineDash([5,6]);c.beginPath();c.moveTo(sx,sy);c.lineTo(mx,my);c.stroke();c.setLineDash([])}
+    const g=c.createRadialGradient(sx,sy,2,sx,sy,26);g.addColorStop(0,'#fff3c4');g.addColorStop(.35,'#ffcf4a');g.addColorStop(1,'#ffcf4a00');c.fillStyle=g;c.beginPath();c.arc(sx,sy,26,0,7);c.fill();
+  }else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,9,0,7);c.fill()}
+  Object.entries(S.plants).forEach(([id,p])=>{if(p.room===r.id&&!(RS.place&&RS.place.id===id))plantDot(c,v,p)});
+  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,16,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.fillText('Vorschlag',X,Y-22)}
+  if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,12,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}
+  drawNorth(c,v,w-30,82);
+  const hh=pad(Math.floor(RS.min/60))+':'+pad(RS.min%60);$('#tTxt').textContent=hh;
+  $('#sInfo').textContent=RS.heat?'Sonnenstunden am ganzen Tag (hell = viel Sonne)':s.alt>0?`Sonne ${Math.round(s.alt)}° hoch aus ${compass(s.az)}`:'Sonne unter dem Horizont';
+}
+function compass(az){return ['Norden','Nordosten','Osten','Südosten','Süden','Südwesten','Westen','Nordwesten'][Math.round(az/45)%8]}
+function setDMode(m){RS.dmode=m;document.querySelectorAll('#dSeg button').forEach(b=>b.classList.toggle('on',b.dataset.d===m));drawRoom()}
+function openRoom(id,opt){
+  RS.room=id;RS.heat=false;RS.sugg=opt.sugg||null;RS.place=opt.place||null;RS.mark=opt.mark||null;RS.onPlace=opt.onPlace||null;
+  const n=new Date();RS.min=opt.place?720:Math.min(1320,Math.max(240,n.getHours()*60+n.getMinutes()));$('#tRange').value=RS.min;
+  $('#rT').textContent=RID[id].name;$('#heatBtn').setAttribute('aria-pressed','false');$('#verdictBox').innerHTML=opt.verdict||'';
+  $('#hSeg').hidden=!RS.place;$('#placeHint').hidden=!RS.place;$('#roomFoot').hidden=!RS.place;
+  if(RS.place){document.querySelectorAll('#hSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.h===RS.place.h))}
+  setDMode(opt.dmode||'today');showLayer('room');requestAnimationFrame(drawRoom);
+}
+function stopPlay(){if(RS.play){clearInterval(RS.play);RS.play=null;$('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>'}}
+function startPlay(){stopPlay();RS.heat=false;$('#heatBtn').setAttribute('aria-pressed','false');
+  const t=simDate();
+  // Start bei Sonnenaufgang
+  const sr=sunrise(t);RS.min=Math.max(240,sr-10);
+  $('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+  RS.play=setInterval(()=>{RS.min+=10;if(RS.min>1320||RS.min>sunset(t)+10){stopPlay();return}$('#tRange').value=RS.min;drawRoom()},90);
+}
+function sunrise(t){for(let m=0;m<1440;m+=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 360}
+function sunset(t){for(let m=1435;m>0;m-=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 1200}
+function tapRoom(e){
+  if(!RS.place||!roomV)return;if(RS.play)stopPlay();const r=$('#rcv').getBoundingClientRect();const [x,y]=roomV.inv(e.clientX-r.left,e.clientY-r.top);
+  const room=RID[RS.room];if(!SUN.inPoly([x,y],room.poly)){toast('Bitte innerhalb des Raums tippen');return}
+  RS.mark={x:num(x,-20,20),y:num(y,-20,20)};haptic(8);$('#hSeg').hidden=false;$('#rfMain').disabled=false;$('#placeHint').textContent='Platz gesetzt – antippen zum Verschieben';$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom();
+}
+
+/* ---------- Ebenen-Stapel ---------- */
+const STACK=[];let lastO={x:innerWidth/2,y:innerHeight};
+function setOrigin(x,y){lastO={x,y}}
+const scrollMem={};
+function showLayer(name){
+  const el=$('#L-'+name);if(!el)return;
+  if(STACK.includes(name)){STACK.splice(STACK.indexOf(name),1)}
+  STACK.push(name);
+  STACK.forEach((n,i)=>{$('#L-'+n).style.zIndex=30+i});
+  if(el.hidden){const hdr=$('#hdr').getBoundingClientRect().height;el.style.setProperty('--ox',lastO.x+'px');el.style.setProperty('--oy',(lastO.y-hdr)+'px');
+    el.classList.add('enter');el.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('enter')));
+    const lb=el.querySelector('.lb');if(lb&&scrollMem[name])lb.scrollTop=scrollMem[name]}
+  tabState();
+}
+function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const lb=el.querySelector('.lb');if(lb)scrollMem[name]=lb.scrollTop;
+  el.hidden=true;const i=STACK.indexOf(name);if(i>=0)STACK.splice(i,1);if(name==='room'){stopPlay();RS.place=null;RS.mark=null;RS.sugg=null}tabState()}
+function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
+function goBack(){const t=topLayer();
+  if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
+  else if(t==='scan'){if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
+  else if(t)hideLayer(t);
+}
+function closeAllLayers(){if(!$('#flip').hidden)closeCard();[...STACK].forEach(hideLayer)}
+let tbLast=null;
+function tabGlide(){
+  const on=document.querySelector('.tabbar .tb.on:not(.tbscan)'),ind=document.querySelector('.tabbar .tbi');if(!ind)return;
+  if(!on){ind.style.opacity='0';return}
+  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+r.width*.3,rr=bar.right-r.right+r.width*.3;
+  ind.classList.toggle('to-r',tbLast!=null&&l>tbLast);ind.classList.toggle('to-l',tbLast!=null&&l<tbLast);
+  ind.style.opacity='1';ind.style.setProperty('--l',l+'px');ind.style.setProperty('--r',rr+'px');tbLast=l;
+}
+function tabState(){const base=STACK.filter(n=>['list','water','opts','scan'].includes(n)).pop()||null;
+  const m={tHome:!base,tList:base==='list',tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'};
+  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tabGlide()}
+function tabTo(name,btn){
+  if(btn){const r=btn.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top)}
+  const t=topLayer();
+  if(name==='home'){if(t)goBack();else{}return}
+  if(t===name){goBack();return}           // erneut tippen = eine Stufe zurück
+  closeAllLayers();
+  if(name==='list'){renderList();showLayer('list')}
+  else if(name==='water'){renderWater();showLayer('water')}
+  else if(name==='opts'){renderOpts();showLayer('opts')}
+  else if(name==='scan'){startScan()}
+}
+
+/* ---------- Kopf ---------- */
+let LVF='all';
+function renderHead(){
+  const ps=Object.values(S.plants),tot=ps.length,due=ps.filter(isDue).length,bad=ps.filter(p=>p.ok&&p.ok!=='ok').length,fine=tot-due;
+  const pct=tot?Math.round(fine/tot*100):0;
+  $('#cnt').textContent=fine;$('#tot').textContent=tot;$('#pct').textContent=tot?pct+' %':'–';
+  $('#pgDark').innerHTML=$('#pg .pgt').innerHTML;$('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
+  $('#kAll').textContent=tot;$('#kDue').textContent=due;$('#kDue').className=due?'due':'';$('#kBad').textContent=bad;$('#kBad').className=bad?'warn':'';
+  document.querySelectorAll('.money button').forEach(b=>b.classList.toggle('on',STACK.includes('list')&&b.dataset.lv===LVF));
+  $('#empty').hidden=tot>0;
+}
+
+/* ---------- Liste ---------- */
+function thumbHTML(p){return p.img?`<img class="thumb" src="${p.img}" alt="">`:`<span class="thumb">${ICON.leaf}</span>`}
+function badgeHTML(p){return p.ok==='ok'?'<span class="badge b-ok">Standort passt</span>':p.ok==='dunkel'?'<span class="badge b-bad">zu dunkel</span>':p.ok==='hell'?'<span class="badge b-bad">zu viel Sonne</span>':'<span class="badge b-n">nicht geprüft</span>'}
+function renderList(){
+  const q=normS($('#q').value),sort=$('#sort').value;
+  let ids=Object.keys(S.plants).filter(id=>{const p=S.plants[id];
+    if(LVF==='due'&&!isDue(p))return false;if(LVF==='bad'&&!(p.ok&&p.ok!=='ok'))return false;
+    return !q||normS(p.n+' '+p.sci+' '+(RID[p.room]?RID[p.room].name:'')).includes(q)});
+  ids.sort((a,b)=>{const A=S.plants[a],B=S.plants[b];return sort==='name'?A.n.localeCompare(B.n,'de'):sort==='room'?(A.room+A.n).localeCompare(B.room+B.n,'de'):dueIn(A)-dueIn(B)});
+  const lbl={all:'Alle Pflanzen',due:'Heute zu gießen',bad:'Standort ungünstig'}[LVF];
+  $('#lvSum').textContent=`${lbl}: ${ids.length}`+(LVF!=='all'?' · Filter über die Kacheln oben ändern':'');
+  $('#lvList').innerHTML=ids.length?ids.map(id=>{const p=S.plants[id];return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${badgeHTML(p)}</span></button><span class="p" style="color:${isDue(p)?'#9fd0ff':'var(--mute)'}">${esc(dueTxt(p))}</span></div>`}).join('')
+    :`<div class="empty"><b>${Object.keys(S.plants).length?'Nichts gefunden':'Noch keine Pflanzen'}</b>${Object.keys(S.plants).length?'Suche ändern oder oben auf „Pflanzen“ tippen.':'Tippe unten auf „Scannen“, um die erste Pflanze anzulegen.'}</div>`;
+  renderHead();
+}
+
+/* ---------- Gießplan ---------- */
+function renderWater(){
+  const ids=Object.keys(S.plants).sort((a,b)=>dueIn(S.plants[a])-dueIn(S.plants[b]));
+  if(!ids.length){$('#wBody').innerHTML='<div class="empty"><b>Noch kein Gießplan</b>Sobald du eine Pflanze scannst und ihren Platz festlegst, steht sie hier mit ihrem nächsten Gießtag.</div>';return}
+  const grp={due:[],week:[],later:[]};
+  ids.forEach(id=>{const d=dueIn(S.plants[id]);(d<=0?grp.due:d<=7?grp.week:grp.later).push(id)});
+  const row=id=>{const p=S.plants[id],done=p.last===today();
+    return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'')} · alle ${interval(p)} Tage · ${done?'heute gegossen':esc(dueTxt(p))}</span></button><button class="chk${done?' on':''}" data-water="${id}" aria-label="${esc(p.n)} gegossen">${ICON.check}</button></div>`};
+  const push=S.push.sub?'':`<div class="status">Gieß-Mitteilungen sind noch nicht eingerichtet. <button class="ib" id="goPush" style="margin-top:6px;width:100%">In den Optionen einrichten</button></div>`;
+  $('#wBody').innerHTML=push+(grp.due.length?`<div class="grp">Heute</div>${grp.due.map(row).join('')}`:'<div class="status ok">Heute muss nichts gegossen werden.</div>')
+    +(grp.week.length?`<div class="grp">Diese Woche</div>${grp.week.map(row).join('')}`:'')+(grp.later.length?`<div class="grp">Später</div>${grp.later.map(row).join('')}`:'');
+  const gp=$('#goPush');if(gp)gp.onclick=()=>tabTo('opts');
+}
+function water(id){
+  const p=S.plants[id];if(!p)return;const prev=p.last;
+  if(p.last===today()){toast('Heute schon gegossen');return}
+  p.last=today();change('p:'+id);haptic(12);
+  toastAct(`${p.n} gegossen · nächstes Mal ${dFmt.format(parseDay(nextDay(p)))}`,'Rückgängig',()=>{const q=S.plants[id];if(q){q.last=prev;change('p:'+id)}});
+}
+
+/* ---------- Detailkarte ---------- */
+let CARD=null,cardFrom=null;
+function cardRect(){const W=Math.min(innerWidth-32,420),H=Math.min(innerHeight-120,620);return {l:(innerWidth-W)/2,t:Math.max(60,(innerHeight-H)/2),w:W,h:H}}
+function openCard(id,fromEl,pt){
+  CARD=id;const p=S.plants[id];if(!p)return;renderCard();
+  const f=$('#flip'),R=cardRect();f.classList.remove('turned');Object.assign(f.style,{left:R.l+'px',top:R.t+'px',width:R.w+'px',height:R.h+'px'});
+  const src=fromEl?fromEl.getBoundingClientRect():{left:(pt?pt.x:innerWidth/2)-20,top:(pt?pt.y:innerHeight/2)-20,width:40,height:40};cardFrom=src;
+  f.style.transition='none';f.style.transform=`translate(${src.left-R.l}px,${src.top-R.t}px) scale(${src.width/R.w},${src.height/R.h})`;
+  f.hidden=false;$('#ov').hidden=false;$('#ovx').hidden=false;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.transform='none';$('#ov').classList.add('on')}));
+  LS.set('last',id);
+}
+function closeCard(){const f=$('#flip'),R=cardRect(),src=cardFrom;$('#ov').classList.remove('on');$('#ovx').hidden=true;
+  if(src)f.style.transform=`translate(${src.left-R.l}px,${src.top-R.t}px) scale(${src.width/R.w},${src.height/R.h})`;
+  setTimeout(()=>{f.hidden=true;$('#ov').hidden=true;f.classList.remove('turned');CARD=null},matchMedia('(prefers-reduced-motion:reduce)').matches?0:430)}
+function renderCard(){
+  const id=CARD,p=S.plants[id];if(!p)return;
+  $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span><br><span class="pill">Tippen für Details</span></div>`;
+  const L=x=>LVL[x];
+  $('#fBack').innerHTML=`<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
+    <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
+    <dl class="kv"><dt>Platz</dt><dd>${esc(RID[p.room]?RID[p.room].name:'–')}, ${esc(HEIGHTS[p.h].n)}</dd><dt>Mag</dt><dd>${esc(L(p.l[0]))}${p.l[1]!==p.l[0]?' bis '+esc(L(p.l[1])):''}</dd>
+    <dt>Gießabstand</dt><dd>Sommer ${p.w[0]} Tage, Winter ${p.w[1]} Tage</dd><dt>Zuletzt</dt><dd>${p.last?esc(dFmt.format(parseDay(p.last))):'noch nie'}</dd>${p.fam?`<dt>Familie</dt><dd>${esc(p.fam)}</dd>`:''}</dl>
+    <p class="hint">${esc(p.t)}</p>
+    <div class="acts"><button class="ib acc" data-c="water">${p.last===today()?'Heute gegossen ✓':'Gegossen'}</button><button class="ib" data-c="sim">Sonne ansehen</button><button class="ib" data-c="move">Platz ändern</button><button class="ib" data-c="edit">Werte anpassen</button></div>
+    <div class="danger"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
+  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];closeCard();change('p:'+id);
+    toastAct(`${bak.n} gelöscht`,'Rückgängig',()=>{S.plants[id]=bak;change('p:'+id)})});
+}
+function cardAct(a){const id=CARD,p=S.plants[id];if(!p)return;
+  if(a==='water'){water(id);renderCard();return}
+  closeCard();
+  if(a==='sim'){const as=assess(p.room,p.x,p.y,p.h,p.l);openRoom(p.room,{mark:{x:p.x,y:p.y},verdict:verdictHTML(as,p,false)})}
+  if(a==='move'){startScan({edit:id,step:3})}
+  if(a==='edit'){startScan({edit:id,step:6})}
+}
+// Wischen auf der Karte: links/rechts zum Nachbarn
+let swX=null;
+function cardSwipe(dir){const ids=Object.keys(S.plants);const i=ids.indexOf(CARD);const j=i+dir;if(j<0||j>=ids.length)return;
+  const f=$('#flip');f.style.transform=`translateX(${-dir*40}px)`;f.style.opacity='.4';setTimeout(()=>{CARD=ids[j];renderCard();f.classList.remove('turned');f.style.transition='none';f.style.transform=`translateX(${dir*40}px)`;
+    requestAnimationFrame(()=>{f.style.transition='';f.style.transform='none';f.style.opacity=''})},160)}
+
+/* ---------- Scannen & Anlegen ---------- */
+const SC={step:1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:null,busy:false,err:''};
+function startScan(o){
+  o=o||{};Object.assign(SC,{step:o.step||1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:o.edit||null,busy:false,err:''});
+  if(SC.edit){const p=S.plants[SC.edit];SC.pick={n:p.n,sci:p.sci,gen:p.gen,fam:p.fam,l:[...p.l],w:[...p.w],t:p.t};SC.room=p.room;SC.h=p.h;SC.x=p.x;SC.y=p.y;SC.thumb=p.img}
+  closeAllLayers();
+  if(SC.step===3&&SC.room){renderScan();showLayer('scan');placeInRoom(SC.room);return}
+  renderScan();showLayer('scan');
+}
+function stepsHTML(){return `<div class="steps" aria-label="Schritt ${Math.min(SC.step,4)} von 4">${[1,2,3,4].map(i=>`<i class="${i<=SC.step?'on':''}"></i>`).join('')}</div>`}
+function renderScan(){
+  const B=$('#scBody'),F=$('#scFoot');F.innerHTML='';F.hidden=false;
+  $('#scT').textContent=SC.edit?(SC.step===6?'Werte anpassen':'Platz ändern'):'Neue Pflanze';
+  if(SC.step===1){
+    B.innerHTML=stepsHTML()+`<div class="campre">${SC.img?`<img class="prev" src="${SC.img}" alt="Foto der Pflanze">`:`<div class="ico">${ICON.cam}</div>`}
+      <b>Pflanze fotografieren</b><p>Fotografiere ein Blatt oder die ganze Pflanze, gut ausgeleuchtet und möglichst formatfüllend. Das Foto geht zur Erkennung an Pl@ntNet, sonst nirgendwohin.</p>
+      <div class="seg" role="group" aria-label="Was ist zu sehen" style="width:100%;max-width:340px">${[['auto','Ganze Pflanze'],['leaf','Blatt'],['flower','Blüte']].map(([k,n])=>`<button data-organ="${k}" class="${SC.organ===k?'on':''}">${n}</button>`).join('')}</div>
+      <button class="ib" id="scPick">Foto aus der Mediathek</button><button class="ib" id="scHand">Ohne Foto, Name eingeben</button>
+      ${CFG.pnKey?'':'<p class="err">Für die Erkennung fehlt noch der Pl@ntNet-Schlüssel (Optionen). Ohne ihn kannst du den Namen von Hand eingeben.</p>'}<div class="err">${esc(SC.err)}</div></div>`;
+    F.innerHTML=SC.img?`<button class="ib" id="scRe">Neues Foto</button><button class="ib acc" id="scGo" ${CFG.pnKey?'':'disabled'}>Pflanze erkennen</button>`:`<button class="ib acc" id="scCam">Foto aufnehmen</button>`;
+  }else if(SC.step===2){
+    if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt=""><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
+    const list=(SC.res||[]).map((r,i)=>{const c=careFor(r.sci,r.gen,r.fam);return `<button class="li" data-res="${i}" style="border-left:0;border-right:0;border-top:0;background:none;text-align:left"><span class="thumb">${ICON.leaf}</span><span class="t"><b>${esc(r.common||(c?c.n:r.sci))}</b><span>${esc(r.sci)}${c?'':' · keine Pflegedaten, Standardwerte'}</span></span><span class="badge ${r.score>=.5?'b-ok':r.score>=.2?'b-mid':'b-n'}">${Math.round(r.score*100)} %</span></button>`}).join('');
+    B.innerHTML=stepsHTML()+(SC.img?`<img class="prev" src="${SC.img}" alt="" style="max-width:200px;margin-bottom:8px">`:'')
+      +(SC.res?`<p class="hint">Welche ist es? Die Prozentzahl zeigt, wie sicher sich Pl@ntNet ist.</p>${list||'<div class="empty"><b>Keine Pflanze erkannt</b>Versuche ein schärferes Foto von einem einzelnen Blatt oder gib den Namen von Hand ein.</div>'}`:'')
+      +`<label class="f" for="scName">Name von Hand (z. B. Monstera, Efeutute)</label><input id="scName" maxlength="60" list="careList" autocomplete="off"><datalist id="careList">${[...new Set(Object.values(CARE).map(c=>c.n))].sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="err" id="scNameErr"></div>`;
+    F.innerHTML=`<button class="ib" id="scBack1">Neues Foto</button><button class="ib acc" id="scNameGo">Mit diesem Namen weiter</button>`;
+  }else if(SC.step===3){
+    B.innerHTML=stepsHTML()+`<p class="hint">Wo steht ${esc(SC.pick?SC.pick.n:'die Pflanze')}? Wähle den Raum, danach tippst du den genauen Platz an.</p><div class="rooms">${ROOMS.map(r=>`<button data-room="${r.id}" class="${SC.room===r.id?'on':''}">${esc(r.name)}<small>${esc(roomHint(r))}</small></button>`).join('')}</div>`;
+    F.hidden=true;
+  }else if(SC.step===4){
+    B.innerHTML=stepsHTML()+`<div class="campre"><span class="spin"></span><b>Sonne wird simuliert …</b><p>Ich rechne aus, wie viel Licht der Platz im Frühjahr, Sommer und Winter bekommt.</p></div>`;F.hidden=true;
+  }else if(SC.step===5){
+    B.innerHTML=`<div class="okmark">${ICON.check.replace('stroke-width="3"','stroke-width="3.2"')}</div><h2 style="text-align:center;margin:4px 0">${esc(SC.pick.n)} ist angelegt</h2>
+      <p class="hint" style="text-align:center;margin:6px auto">Gießen alle ${interval(S.plants[SC.saved])} Tage. Nächstes Mal: ${esc(dFmt.format(parseDay(nextDay(S.plants[SC.saved]))))}.${S.push.sub?' Du bekommst dann morgens eine Mitteilung.':' Richte in den Optionen die Gieß-Mitteilungen ein, damit du erinnert wirst.'}</p>
+      <label class="f">Wann wurde zuletzt gegossen?</label><div class="seg" id="lastSeg">${[['0','Heute'],['3','Vor ein paar Tagen'],['x','Weiß nicht']].map(([k,n])=>`<button data-last="${k}" class="${(SC.lastSel||'0')===k?'on':''}">${n}</button>`).join('')}</div>`;
+    F.innerHTML=`<button class="ib" id="scAnother">Noch eine Pflanze</button><button class="ib acc" id="scDone">Fertig</button>`;
+  }else if(SC.step===6){
+    const p=SC.pick;
+    B.innerHTML=`<label class="f" for="eN">Name</label><input id="eN" maxlength="60" value="${esc(p.n)}">
+      <label class="f" for="eL0">Mag mindestens</label><select id="eL0">${[1,2,3,4,5].map(i=>`<option value="${i}" ${p.l[0]===i?'selected':''}>${LVL[i]}</option>`).join('')}</select>
+      <label class="f" for="eL1">Verträgt höchstens</label><select id="eL1">${[1,2,3,4,5].map(i=>`<option value="${i}" ${p.l[1]===i?'selected':''}>${LVL[i]}</option>`).join('')}</select>
+      <label class="f" for="eW0">Gießabstand Sommer (Tage, 1–60)</label><input id="eW0" type="number" inputmode="numeric" min="1" max="60" value="${p.w[0]}">
+      <label class="f" for="eW1">Gießabstand Winter (Tage, 1–90)</label><input id="eW1" type="number" inputmode="numeric" min="1" max="90" value="${p.w[1]}">
+      <label class="f" for="eT">Pflegehinweis</label><textarea id="eT" rows="3" maxlength="300" style="font:inherit;font-size:16px">${esc(p.t)}</textarea><div class="err" id="eErr"></div>`;
+    F.innerHTML=`<button class="ib acc" id="eSave">Speichern</button>`;
+  }
+}
+function roomHint(r){const ops=SUN.lights(PLAN,r.id);if(r.outdoor)return 'draußen, April bis September';if(!ops.length)return 'ohne Fenster';
+  const dirs=[...new Set(ops.map(o=>{const n=SUN.outward(o,r);const az=(Math.atan2(n[0],n[1])*180/Math.PI+PLAN.meta.north+360)%360;return compass(az)}))];return 'Fenster nach '+dirs.join(', ')}
+async function fileToImgs(file){
+  const url=URL.createObjectURL(file);try{
+    const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const mk=(max,q)=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
+    const sq=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,120,120);return c.toDataURL('image/jpeg',.7)};
+    return {big:mk(1280,.85),thumb:sq()};
+  }finally{URL.revokeObjectURL(url)}
+}
+async function onPhoto(file){if(!file)return;if(!/^image\//.test(file.type)&&file.type){SC.err='Das ist kein Bild.';renderScan();return}
+  try{const r=await fileToImgs(file);SC.img=r.big;SC.thumb=okImg(r.thumb)?r.thumb:'';SC.err='';renderScan()}catch(e){SC.err='Das Foto ließ sich nicht öffnen. Bitte ein anderes wählen.';renderScan()}}
+function cleanRes(j){const out=[];for(const r of (j&&Array.isArray(j.results)?j.results:[]).slice(0,5)){const s=r&&r.species||{};
+  const sci=str(s.scientificNameWithoutAuthor,100);if(!sci)continue;
+  out.push({sci,gen:str(s.genus&&s.genus.scientificNameWithoutAuthor,60),fam:str(s.family&&s.family.scientificNameWithoutAuthor,60),common:str(Array.isArray(s.commonNames)&&s.commonNames[0],60),score:num(r.score,0,1,3)})}return out}
+async function identify(){
+  if(!CFG.pnKey){SC.err='Bitte zuerst den Pl@ntNet-Schlüssel in den Optionen eintragen.';renderScan();return}
+  if(!cooldown('scan',4000))return;
+  SC.step=2;SC.busy=true;SC.res=null;renderScan();
+  try{const bin=atob(SC.img.split(',')[1]);const blob=new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:'image/jpeg'});const fd=new FormData();fd.append('images',blob,'pflanze.jpg');fd.append('organs',SC.organ);
+    const r=await fetch(`https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(CFG.pnKey)}&lang=de&nb-results=5`,{method:'POST',body:fd,referrerPolicy:'strict-origin'});
+    SC.busy=false;
+    if(r.status===404){SC.res=[];renderScan();return}
+    if(r.status===401||r.status===403){SC.step=1;SC.err='Pl@ntNet lehnt den Schlüssel ab. Prüfe ihn in den Optionen. Bei Pl@ntNet müssen „Expose my API key“ angehakt und https://benediktcohaupt.github.io als „Authorized domain“ eingetragen sein.';renderScan();return}
+    if(r.status===429){SC.step=1;SC.err='Das Tageskontingent von Pl@ntNet ist aufgebraucht (500 pro Tag). Morgen geht es wieder, bis dahin Namen von Hand eingeben.';renderScan();return}
+    if(!r.ok){SC.step=1;SC.err='Pl@ntNet antwortet gerade nicht (Fehler '+r.status+'). Versuche es gleich noch einmal.';renderScan();return}
+    SC.res=cleanRes(await r.json());renderScan();
+  }catch(e){SC.busy=false;SC.step=1;SC.err='Keine Verbindung zu Pl@ntNet. Bist du online? Falls ja: Bei Pl@ntNet „Expose my API key“ anhaken und https://benediktcohaupt.github.io als „Authorized domain“ eintragen.';renderScan()}
+}
+function pickFrom(r){const c=careFor(r.sci,r.gen,r.fam)||CARE_DEF;SC.pick={n:r.common?cap(r.common):c.n,sci:r.sci,gen:r.gen,fam:r.fam,l:[...c.l],w:[...c.w],t:c.t};SC.step=3;renderScan()}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function pickName(){const v=$('#scName').value.trim().slice(0,60);if(!v){$('#scNameErr').textContent='Gib einen Namen ein, z. B. „Monstera“.';return}
+  const nv=normS(v);const hit=Object.entries(CARE).find(([k,c])=>normS(c.n)===nv||normS(k)===nv)||Object.entries(CARE).find(([k,c])=>normS(c.n).includes(nv)||nv.includes(normS(k)));
+  const c=hit?hit[1]:CARE_DEF;SC.pick={n:cap(v),sci:hit&&hit[0].includes(' ')?cap(hit[0]):'',gen:hit?cap(hit[0].split(' ')[0]):'',fam:'',l:[...c.l],w:[...c.w],t:c.t};
+  if(!hit)toast('Keine Pflegedaten gefunden – Standardwerte, später anpassbar');SC.step=3;renderScan()}
+function placeInRoom(id){SC.room=id;
+  openRoom(id,{place:{h:SC.h,id:SC.edit},mark:SC.x!=null&&SC.room===id&&S.plants[SC.edit]&&S.plants[SC.edit].room===id?{x:SC.x,y:SC.y}:null,dmode:'today'});
+  $('#rfMain').disabled=!RS.mark;$('#placeHint').textContent=RS.mark?'Aktueller Platz – antippen zum Verschieben':'Tippe auf den Platz der Pflanze';
+  $('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';
+}
+async function checkSpot(){
+  const p=SC.pick;if(!RS.mark)return;SC.x=RS.mark.x;SC.y=RS.mark.y;SC.h=RS.place.h;
+  const btn=$('#rfMain');btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  await new Promise(r=>setTimeout(r,30));
+  SC.as=assess(SC.room,SC.x,SC.y,SC.h,p.l);SC.sugg=null;
+  if(SC.as.ok!=='ok'){SC.sugg=await findBetter(p,SC.h,{room:SC.room,x:SC.x,y:SC.y})}
+  RS.sugg=SC.sugg&&SC.sugg.room===SC.room?SC.sugg:null;$('#hSeg').hidden=true;$('#placeHint').textContent='Antippen, um den Platz zu ändern';
+  $('#verdictBox').innerHTML=verdictHTML(SC.as,p,true,SC.sugg);
+  btn.disabled=false;btn.textContent=SC.as.ok==='ok'?'Speichern':'Trotzdem hier';btn.dataset.mode='save';
+  btn.classList.toggle('acc',SC.as.ok==='ok');const sb=$('#vSugg');if(sb)sb.classList.add('acc');
+  if(!RM())startPlay();else drawRoom();
+}
+function verdictHTML(a,p,withSugg,sugg){
+  const f=x=>x.toFixed(1).replace('.',',');
+  let h=`<div class="verdict ${a.ok==='ok'?'ok':'bad'}"><h3>${a.ok==='ok'?'✓ Guter Platz':a.ok==='dunkel'?'Zu dunkel':'Zu viel Sonne'}</h3><div class="hint" style="margin:0">${esc(verdictText(a,p))}${a.winterLow&&a.ok==='ok'?' Im Winter wird es knapp, dann näher ans Fenster rücken.':''}</div>
+    <dl class="kv"><dt>Direkte Sonne</dt><dd>März ${f(a.eq.sunH)} h · Juni ${f(a.su.sunH)} h · Dez. ${f(a.wi.sunH)} h</dd><dt>Helligkeit (Ø)</dt><dd>${Math.round(a.eq.lux/100)*100} Lux im März</dd></dl>`;
+  if(withSugg&&a.ok!=='ok'){h+=sugg?`<div class="hint">Besserer Platz: <b>${esc(RID[sugg.room].name)}</b>${sugg.room===RS.room?' (grün gestrichelt markiert)':''} – dort ${esc(LVL[sugg.a.lv])}.</div><button class="ib wide" id="vSugg" style="margin-top:6px">Vorschlag übernehmen</button>`:'<div class="hint">In der Wohnung habe ich keinen Platz gefunden, der besser passt. Eine Pflanzenlampe könnte helfen.</div>'}
+  return h+'</div>';
+}
+function savePlant(){
+  const p=SC.pick,a=SC.as;const id=SC.edit||uid();const old=S.plants[id]||{};
+  S.plants[id]=cleanP({...old,n:p.n,sci:p.sci,gen:p.gen,fam:p.fam,l:p.l,w:p.w,t:p.t,room:SC.room,x:SC.x,y:SC.y,h:SC.h,ok:a?a.ok:old.ok,sunH:a?a.eq.sunH:old.sunH,lux:a?a.eq.lux:old.lux,
+    img:SC.thumb||old.img||'',add:old.add||today(),last:old.last||today()});
+  change('p:'+id);SC.saved=id;
+  hideLayer('room');
+  if(SC.edit){hideLayer('scan');toast('Platz gespeichert');openCard(id);return}
+  SC.step=5;SC.lastSel='0';renderScan();showLayer('scan');haptic(20);
+}
+
+/* ---------- Optionen ---------- */
+function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function renderOpts(){
+  const st=S.push.sub?'<div class="status ok">Gieß-Mitteilungen sind aktiv auf diesem Gerät.</div>':!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'<div class="status">Noch nicht eingerichtet.</div>';
+  $('#oBody').innerHTML=`
+  <h3>Gieß-Mitteilungen</h3>${st}
+  <label class="f" for="oHour">Uhrzeit der täglichen Mitteilung</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
+  <label class="f" for="oPub">Öffentlicher Push-Schlüssel (VAPID)</label><input id="oPub" maxlength="100" autocomplete="off" value="${esc(S.push.pub)}" placeholder="B…"><div class="err" id="oPubErr"></div>
+  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.sub?'Mitteilungen neu verbinden':'Mitteilungen aktivieren'}</button>
+  ${S.push.sub?'<div class="row" style="margin-top:8px"><button class="ib" id="oTest" style="flex:1">Test auf diesem Gerät</button><button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>':''}
+  <p class="hint">Die Mitteilung schickt ein kostenloser GitHub-Zeitplan einmal am Tag, sobald etwas zu gießen ist. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
+  <details><summary>Push-Schlüssel erzeugen (einmalig)</summary>
+    <ol class="st"><li>Auf „Schlüsselpaar erzeugen“ tippen.</li><li>Den <b>privaten</b> Schlüssel im Daten-Repo als Secret <code>VAPID_PRIVATE_KEY</code> speichern (Settings → Secrets and variables → Actions → New repository secret).</li><li>Den öffentlichen Schlüssel ebenso als <code>VAPID_PUBLIC_KEY</code>. Er steht danach auch oben im Feld.</li></ol>
+    <button class="ib wide" id="oGen">Schlüsselpaar erzeugen</button>
+    <div id="oKeys" hidden><label class="f" for="oPriv">Privater Schlüssel (nur einmal sichtbar, nirgends sonst speichern)</label><textarea id="oPriv" rows="2" readonly></textarea><button class="ib wide" id="oCopyPriv" style="margin-top:6px">Privaten Schlüssel kopieren</button>
+    <label class="f" for="oPubN">Öffentlicher Schlüssel</label><textarea id="oPubN" rows="3" readonly></textarea><button class="ib wide" id="oCopyPub" style="margin-top:6px">Öffentlichen Schlüssel kopieren</button></div>
+  </details>
+
+  <h3>Pflanzenerkennung (Pl@ntNet)</h3>
+  <div class="status ${CFG.pnKey?'ok':''}">${CFG.pnKey?'Schlüssel ist eingetragen.':'Noch kein Schlüssel. Ohne ihn kannst du Namen von Hand eingeben.'}</div>
+  <details ${CFG.pnKey?'':'open'}><summary>Schlüssel eintragen</summary>
+    <ol class="st"><li>Auf my.plantnet.org anmelden → Settings → API key.</li><li>Häkchen bei „Expose my API key“ setzen.</li><li>Bei „Authorized domains“ <code>https://benediktcohaupt.github.io</code> eintragen und speichern.</li><li>Schlüssel kopieren und hier einfügen.</li></ol>
+    <label class="f" for="oPn">API-Schlüssel</label><input id="oPn" type="password" maxlength="64" autocomplete="off" value="${esc(CFG.pnKey||'')}"><div class="err" id="oPnErr"></div>
+    <button class="ib wide" id="oPnSave" style="margin-top:8px">Schlüssel speichern</button></details>
+
+  <h3>Synchronisierung</h3>
+  <div class="status"><span class="sync ${syncState.cls}" id="oSync"><i></i><span>${esc(syncState.txt)}</span></span></div>
+  <details ${connected()?'':'open'}><summary>Mit privatem Daten-Repo verbinden</summary>
+    <p class="hint">Die Pflanzen liegen im privaten Repo, damit der tägliche Zeitplan weiß, was zu gießen ist. Ohne Verbindung speichert die App nur auf diesem Gerät.</p>
+    <label class="f" for="ghUser">GitHub-Benutzer</label><input id="ghUser" maxlength="39" autocomplete="off" value="${esc(CFG.user||'BenediktCohaupt')}">
+    <label class="f" for="ghRepo">Daten-Repository</label><input id="ghRepo" maxlength="100" autocomplete="off" value="${esc(CFG.repo||'pflanzenplan-daten')}">
+    <label class="f" for="ghTok">Zugangsschlüssel (beginnt mit github_pat_)</label><input id="ghTok" type="password" maxlength="255" autocomplete="off" placeholder="github_pat_…" value="${esc(CFG.tok||'')}">
+    <div class="err" id="ghErr"></div>
+    <div class="row" style="margin-top:10px"><button class="ib" id="btnConnect" style="flex:1">Verbinden</button><button class="ib" id="btnDisconnect" style="flex:1">Trennen</button></div>
+  </details>
+
+  <details><summary>Datensicherung, Quellen & Technik</summary>
+    <div class="row"><button class="ib" id="bkCopy" style="flex:1">Sicherung kopieren</button><button class="ib" id="bkPaste" style="flex:1">Sicherung einfügen</button></div>
+    <textarea id="bkTxt" rows="3" maxlength="2000000" placeholder="Sicherung hier einfügen" hidden style="margin-top:8px"></textarea><button class="ib wide hold" id="bkApply" hidden style="margin-top:6px">Halten: Sicherung übernehmen</button>
+    <p class="hint">Grundriss: magicplan-Scan vom 19.12.2026 (Wände, 8 Fenster, 9 Türen). Ausrichtung: Balkon 100° (Osten). Sonnenstand: NOAA-Näherung für Dortmund. Darüber liegender Balkon (4 × 1 m) und Sichtschutz sind in der Verschattung berücksichtigt. Erkennung: Pl@ntNet (500 Erkennungen pro Tag kostenlos). Pflegewerte: eingebaute Tabelle für gängige Zimmerpflanzen, je Pflanze anpassbar.</p>
+  </details>`;
+  bindOpts();
+}
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+function bindOpts(){
+  $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung täglich um ${S.push.hour}:00 Uhr`)};
+  $('#oPub').oninput=e=>{const v=e.target.value.trim();$('#oPubErr').textContent=v&&!okB64u(v,80,100)?'Der Schlüssel ist 87 Zeichen lang und beginnt meist mit „B“.':''};
+  $('#oPush').onclick=enablePush;
+  if($('#oTest'))$('#oTest').onclick=async()=>{const reg=await navigator.serviceWorker.ready;reg.showNotification('Pflanzenplan',{body:'So sehen die Gieß-Mitteilungen aus.',icon:'icon-192.png',tag:'test'})};
+  if($('#oOff'))$('#oOff').onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}S.push.sub=null;S.push.subPub='';change('push');renderOpts();toast('Mitteilungen ausgeschaltet')};
+  $('#oGen').onclick=async()=>{try{const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
+      const pub=b64u(await crypto.subtle.exportKey('raw',k.publicKey)),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
+      $('#oPriv').value=jwk.d;$('#oPubN').value=pub;$('#oPub').value=pub;$('#oKeys').hidden=false;S.push.pub=pub;change('push');toast('Schlüsselpaar erzeugt – privaten jetzt als Secret speichern')}
+    catch(e){toast('Erzeugen ging nicht – bitte am PC im Browser versuchen')}};
+  const copy=(id,msg)=>async()=>{try{await navigator.clipboard.writeText($(id).value);toast(msg)}catch(e){$(id).select();toast('Bitte markierten Text kopieren')}};
+  $('#oCopyPriv').onclick=copy('#oPriv','Privater Schlüssel kopiert');$('#oCopyPub').onclick=copy('#oPubN','Öffentlicher Schlüssel kopiert');
+  $('#oPnSave').onclick=()=>{const v=$('#oPn').value.trim();if(v&&!/^[A-Za-z0-9_-]{10,64}$/.test(v)){$('#oPnErr').textContent='Der Schlüssel besteht nur aus Buchstaben und Zahlen (ca. 25 Zeichen).';return}
+    CFG.pnKey=v||undefined;LS.set('cfg',CFG);renderOpts();toast(v?'Pl@ntNet-Schlüssel gespeichert':'Schlüssel entfernt')};
+  $('#btnConnect').onclick=()=>{const u=$('#ghUser').value.trim(),r=$('#ghRepo').value.trim(),t=$('#ghTok').value.trim();
+    $('#ghErr').textContent=!okUser(u)?'Benutzername prüfen':!okRepo(r)?'Repository-Name prüfen':!okTok(t)?'Der Schlüssel beginnt mit github_pat_':'';
+    if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);pullState().then(renderOpts)};
+  $('#btnDisconnect').onclick=()=>{const k=CFG.pnKey;CFG={pnKey:k};LS.set('cfg',CFG);syncUI('','Nur lokal');renderOpts();toast('Getrennt – speichert nur noch auf diesem Gerät')};
+  $('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sicherung kopiert')}catch(e){toast('Kopieren nicht erlaubt')}};
+  $('#bkPaste').onclick=()=>{$('#bkTxt').hidden=false;$('#bkApply').hidden=false;$('#bkTxt').focus()};
+  holdBtn($('#bkApply'),'Zum Übernehmen gedrückt halten',()=>{let j;try{j=JSON.parse($('#bkTxt').value)}catch(e){toast('Das ist keine gültige Sicherung');return}
+    const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));Object.keys(bak.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push');saveLocal();renderAll();schedulePush();
+    toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{S=bak;saveLocal();renderAll();schedulePush()})});
+}
+async function enablePush(){
+  const pub=$('#oPub').value.trim();
+  if(!isStandalone()){toast('Bitte zuerst zum Home-Bildschirm hinzufügen und von dort öffnen');return}
+  if(!pushOK()){toast('Dieses Gerät unterstützt keine Web-Mitteilungen');return}
+  if(!okB64u(pub,80,100)){$('#oPubErr').textContent='Zuerst den öffentlichen Push-Schlüssel eintragen oder unten erzeugen.';return}
+  const btn=$('#oPush');btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('Mitteilungen wurden nicht erlaubt. In den iPhone-Einstellungen → Notifications → Pflanzenplan einschalten.');renderOpts();return}
+    const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
+    if(s&&S.push.subPub!==pub){await s.unsubscribe();s=null}
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(pub)});
+    const j=s.toJSON();S.push=cleanPush({...S.push,pub,subPub:pub,sub:{endpoint:j.endpoint,keys:j.keys}});
+    if(!S.push.sub){toast('Unerwartete Antwort vom Gerät – bitte erneut versuchen');renderOpts();return}
+    change('push');renderOpts();toast(connected()?'Mitteilungen aktiv':'Mitteilungen aktiv – jetzt noch die Synchronisierung verbinden');
+  }catch(e){toast('Aktivieren fehlgeschlagen: '+(e&&e.message||'unbekannt').slice(0,80));renderOpts()}
+}
+// Abo beim Start prüfen (iOS erneuert es manchmal)
+async function refreshSub(){if(!S.push.sub||!pushOK())return;try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();
+  if(!s){S.push.sub=null;change('push');return}
+  const j=s.toJSON();if(j.endpoint!==S.push.sub.endpoint){S.push=cleanPush({...S.push,sub:{endpoint:j.endpoint,keys:j.keys}});change('push')}}catch(e){}}
+
+/* ---------- Gesamt ---------- */
+function renderAll(){renderHead();drawFlat();if(!$('#L-list').hidden)renderList();if(!$('#L-water').hidden)renderWater();if(!$('#L-room').hidden)drawRoom();if(CARD&&!$('#flip').hidden)renderCard()}
+
+/* ---------- Ereignisse ---------- */
+$('#flat').addEventListener('click',tapFlat);
+$('#rcv').addEventListener('click',tapRoom);
+$('#tHome').onclick=e=>tabTo('home',e.currentTarget);$('#tList').onclick=e=>{LVF='all';tabTo('list',e.currentTarget)};
+$('#tWater').onclick=e=>tabTo('water',e.currentTarget);$('#tOpts').onclick=e=>tabTo('opts',e.currentTarget);
+$('#tScan').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top);if(topLayer()==='scan')return;startScan()};
+document.querySelectorAll('.money [data-lv]').forEach(b=>b.onclick=()=>{const r=b.getBoundingClientRect();setOrigin(r.left+r.width/2,r.bottom);
+  if(STACK.includes('list')&&LVF===b.dataset.lv){$('#lvBody').scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
+  LVF=b.dataset.lv;if(topLayer()!=='list'){closeAllLayers();showLayer('list')}renderList()});
+$('#q').oninput=renderList;$('#sort').onchange=renderList;
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.closest('[data-back]')){goBack();return}
+  const op=t.closest('[data-open]');if(op){openCard(op.dataset.open,op.closest('.li').querySelector('.thumb'));return}
+  const w=t.closest('[data-water]');if(w){const id=w.dataset.water;const p=S.plants[id];if(p&&p.last!==today()){w.classList.add('on');water(id);setTimeout(renderWater,500)}else toast('Heute schon gegossen');return}
+  const tp=t.closest('[data-top]');if(tp){tp.parentNode.querySelector('.lb').scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
+  const c=t.closest('[data-c]');if(c){cardAct(c.dataset.c);return}
+  // Scan-Schritte
+  if(t.closest('#scCam')||t.closest('#scRe')){$('#fCam').value='';$('#fCam').click();return}
+  if(t.closest('#scPick')){$('#fPick').value='';$('#fPick').click();return}
+  if(t.closest('#scHand')){SC.step=2;SC.res=null;SC.img=null;renderScan();setTimeout(()=>$('#scName')&&$('#scName').focus(),50);return}
+  if(t.closest('#scGo')){identify();return}
+  const og=t.closest('[data-organ]');if(og){SC.organ=og.dataset.organ;renderScan();return}
+  const rs=t.closest('[data-res]');if(rs){pickFrom(SC.res[+rs.dataset.res]);return}
+  if(t.closest('#scNameGo')){pickName();return}
+  if(t.closest('#scBack1')){SC.step=1;renderScan();return}
+  const rm=t.closest('[data-room]');if(rm){const r=rm.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top+r.height/2);placeInRoom(rm.dataset.room);return}
+  const ls=t.closest('[data-last]');if(ls){SC.lastSel=ls.dataset.last;const p=S.plants[SC.saved];if(p){p.last=ls.dataset.last==='0'?today():ls.dataset.last==='3'?addDays(today(),-3):addDays(today(),-interval(p));change('p:'+SC.saved)}renderScan();return}
+  if(t.closest('#scDone')){hideLayer('scan');const id=SC.saved;setTimeout(()=>openCard(id),80);return}
+  if(t.closest('#scAnother')){startScan();return}
+  if(t.closest('#eSave')){const p=SC.pick,id=SC.edit;const n=$('#eN').value.trim(),l0=int($('#eL0').value,1,5),l1=int($('#eL1').value,1,5),w0=+$('#eW0').value,w1=+$('#eW1').value;
+    if(!n){$('#eErr').textContent='Bitte einen Namen eingeben.';return}if(!(w0>=1&&w0<=60&&w1>=1&&w1<=90)){$('#eErr').textContent='Gießabstand: Sommer 1–60, Winter 1–90 Tage.';return}
+    if(l0>l1){$('#eErr').textContent='„Mindestens“ darf nicht heller sein als „höchstens“.';return}
+    const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000);
+    change('p:'+id);hideLayer('scan');toast('Gespeichert');openCard(id);return}
+  if(t.closest('#vSugg')){const s=SC.sugg;if(!s)return;SC.room=s.room;SC.x=s.x;SC.y=s.y;SC.as=s.a;RS.mark={x:s.x,y:s.y};
+    if(RS.room!==s.room){openRoom(s.room,{place:{h:SC.h,id:SC.edit},mark:{x:s.x,y:s.y}})}RS.sugg=null;
+    $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();if(!RM())startPlay();return}
+  if(t.closest('#scCamBtn')){return}
+});
+$('#fCam').onchange=e=>onPhoto(e.target.files[0]);$('#fPick').onchange=e=>onPhoto(e.target.files[0]);
+$('#scFoot').addEventListener('click',e=>{if(e.target.closest('#scCam')){$('#fCam').value='';$('#fCam').click()}});
+$('#rfMain').onclick=()=>{if($('#rfMain').dataset.mode==='save'){savePlant()}else checkSpot()};
+$('#rfBack').onclick=()=>{hideLayer('room');SC.step=3;renderScan()};
+document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{if(!RS.place)return;RS.place.h=+b.dataset.h;SC.h=RS.place.h;document.querySelectorAll('#hSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom()});
+document.querySelectorAll('#dSeg button').forEach(b=>b.onclick=()=>{stopPlay();setDMode(b.dataset.d)});
+$('#tRange').oninput=e=>{stopPlay();RS.min=+e.target.value;drawRoom()};
+$('#play').onclick=()=>{if(RS.play)stopPlay();else startPlay()};
+$('#heatBtn').onclick=()=>{stopPlay();RS.heat=!RS.heat;$('#heatBtn').setAttribute('aria-pressed',String(RS.heat));if(RS.heat){$('#sInfo').textContent='Rechne Sonnenstunden …';setTimeout(drawRoom,30)}else drawRoom()};
+$('#flip').addEventListener('click',e=>{if(e.target.closest('button'))return;if(!$('#flip').classList.contains('turned'))$('#flip').classList.add('turned')});
+$('#flip').addEventListener('pointerdown',e=>{swX=e.clientX});
+$('#flip').addEventListener('pointerup',e=>{if(swX==null)return;const dx=e.clientX-swX;swX=null;if(Math.abs(dx)>60)cardSwipe(dx<0?1:-1)});
+$('#ov').onclick=closeCard;$('#ovx').onclick=goBack;
+document.querySelectorAll('.layer .lb').forEach(lb=>lb.addEventListener('scroll',()=>{const b=lb.parentNode.querySelector('.totop');if(b)b.classList.toggle('on',lb.scrollTop>400)},{passive:true}));
+addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
+// Wischen vom linken Rand = zurück
+let edge=null;addEventListener('touchstart',e=>{const t=e.touches[0];edge=t.clientX<22?{x:t.clientX,y:t.clientY}:null},{passive:true});
+addEventListener('touchend',e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>80&&Math.abs(t.clientY-edge.y)<60)goBack();edge=null},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected()&&!pushing)pullState();checkUpdate()}});
+
+addEventListener('online',()=>{if(connected()&&!pushing)pullState()});
+/* ---------- Höhen messen, iPhone-Höhe ---------- */
+function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
+  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',$('#tabbar').getBoundingClientRect().height+'px');
+  drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
+addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
+
+/* ---------- Updates ---------- */
+let swReg=null;function checkUpdate(){if(swReg)swReg.update().catch(()=>{})}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;refreshSub()}).catch(()=>{});
+  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||STACK.length)return;reloaded=true;location.reload()})}
+
+/* ---------- Start ---------- */
+fixH();renderAll();tabState();
+if(connected())pullState();
+const qp=new URLSearchParams(location.search);if(qp.get('tab')==='water'){renderWater();showLayer('water')}
+
+}
+</script>
+</body>
+</html>
