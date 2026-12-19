@@ -112,9 +112,9 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .totop.on{opacity:1;pointer-events:auto}.totop svg{width:22px;height:22px}
 
 /* ---------- Raumansicht / Simulation ---------- */
-.rcv{position:relative;flex:1;min-height:220px}
+.rcv{position:relative;flex:1 1 auto;min-height:170px}
 .rcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.simbar{flex:none;padding:6px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--bar)}
+.simbar{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--bar)}
 .simbar>*{max-width:760px;margin-left:auto;margin-right:auto}
 .seg{display:flex;gap:6px}
 .seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:500;padding:0 6px}
@@ -127,8 +127,9 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
 .rinfo{position:absolute;left:8px;bottom:6px;right:60px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
 .rhint{position:absolute;left:50%;top:44px;transform:translateX(-50%);font-size:13px;background:#15281cee;color:var(--acc);border:1px solid #2f6b47;border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
-.simbar #verdictBox{max-height:30vh;overflow:auto}
+.vacts{display:flex;gap:8px;margin-top:8px}.vacts .ib{flex:1}
 #L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
+#roomFoot{flex:none}
 .verdict .kv{font-size:13px;margin:6px 0 0}.verdict .hint{font-size:13px}
 #heatBtn[aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#2a2412}
 .simbar .seg+.seg{margin-top:6px}

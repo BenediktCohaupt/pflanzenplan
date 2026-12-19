@@ -490,7 +490,7 @@ function tapRoom(e){
     if(hit){openCard(hit,null,{x:e.clientX,y:e.clientY});return}
     stopPlay();hideLayer('room');return}if(RS.play)stopPlay();const r=$('#rcv').getBoundingClientRect();const [x,y]=roomV.inv(e.clientX-r.left,e.clientY-r.top);
   const room=RID[RS.room];if(!SUN.inPoly([x,y],room.poly)){toast('Bitte innerhalb des Raums tippen');return}
-  RS.mark={x:num(x,-20,20),y:num(y,-20,20)};haptic(8);$('#hSeg').hidden=false;$('#rfMain').disabled=false;$('#placeHint').textContent='Platz gesetzt – antippen zum Verschieben';$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom();
+  RS.mark={x:num(x,-20,20),y:num(y,-20,20)};haptic(8);$('#hSeg').hidden=false;$('#rfMain').disabled=false;$('#placeHint').textContent='Platz gesetzt – antippen zum Verschieben';$('#rfMain').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom();
 }
 
 /* ---------- Ebenen-Stapel ---------- */
@@ -729,7 +729,7 @@ function pickName(){const v=$('#scName').value.trim().slice(0,60);if(!v){$('#scN
 function placeInRoom(id){SC.room=id;
   openRoom(id,{place:{h:SC.h,id:SC.edit},mark:SC.x!=null&&SC.room===id&&S.plants[SC.edit]&&S.plants[SC.edit].room===id?{x:SC.x,y:SC.y}:null,dmode:'today'});
   $('#rfMain').disabled=!RS.mark;$('#placeHint').textContent=RS.mark?'Aktueller Platz – antippen zum Verschieben':'Tippe auf den Platz der Pflanze';
-  $('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';
+  $('#rfMain').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';
 }
 async function checkSpot(){
   const p=SC.pick;if(!RS.mark)return;SC.x=RS.mark.x;SC.y=RS.mark.y;SC.h=RS.place.h;
@@ -740,14 +740,14 @@ async function checkSpot(){
   RS.sugg=SC.sugg&&SC.sugg.room===SC.room?SC.sugg:null;$('#hSeg').hidden=true;$('#placeHint').textContent='Antippen, um den Platz zu ändern';
   $('#verdictBox').innerHTML=verdictHTML(SC.as,p,true,SC.sugg);
   btn.disabled=false;btn.textContent=SC.as.ok==='ok'?'Speichern':'Trotzdem hier';btn.dataset.mode='save';
-  btn.classList.toggle('acc',SC.as.ok==='ok');const sb=$('#vSugg');if(sb)sb.classList.add('acc');
+  btn.classList.toggle('acc',SC.as.ok==='ok');btn.hidden=!!(SC.sugg&&SC.as.ok!=='ok');const sb=$('#vSugg');if(sb)sb.classList.add('acc');
   if(!RM())startPlay();else drawRoom();
 }
 function verdictHTML(a,p,withSugg,sugg){
   const f=x=>x.toFixed(1).replace('.',',');
   let h=`<div class="verdict ${a.ok==='ok'?'ok':'bad'}"><h3>${a.ok==='ok'?'✓ Guter Platz':a.ok==='dunkel'?'Zu dunkel':'Zu viel Sonne'}</h3><div class="hint" style="margin:0">${esc(verdictText(a,p))}${a.winterLow&&a.ok==='ok'?' Im Winter wird es knapp, dann näher ans Fenster rücken.':''}</div>
     <dl class="kv"><dt>Direkte Sonne</dt><dd>März ${f(a.eq.sunH)} h · Juni ${f(a.su.sunH)} h · Dez. ${f(a.wi.sunH)} h</dd><dt>Helligkeit (Ø)</dt><dd>${Math.round(a.eq.lux/100)*100} Lux im März</dd></dl>`;
-  if(withSugg&&a.ok!=='ok'){h+=sugg?`<div class="hint">Besserer Platz: <b>${esc(RID[sugg.room].name)}</b>${sugg.room===RS.room?' (grün gestrichelt markiert)':''} – dort ${esc(LVL[sugg.a.lv])}.</div><button class="ib wide" id="vSugg" style="margin-top:6px">Vorschlag übernehmen</button>`:'<div class="hint">In der Wohnung habe ich keinen Platz gefunden, der besser passt. Eine Pflanzenlampe könnte helfen.</div>'}
+  if(withSugg&&a.ok!=='ok'){h+=sugg?`<div class="hint">Besserer Platz: <b>${esc(RID[sugg.room].name)}</b>${sugg.room===RS.room?' (grün gestrichelt markiert)':''} – dort ${esc(LVL[sugg.a.lv])}.</div><div class="vacts"><button class="ib" id="vKeep">Hier lassen</button><button class="ib" id="vSugg">Vorschlag übernehmen</button></div>`:'<div class="hint">In der Wohnung habe ich keinen Platz gefunden, der besser passt. Eine Pflanzenlampe könnte helfen.</div>'}
   return h+'</div>';
 }
 function savePlant(){
@@ -891,16 +891,17 @@ document.addEventListener('click',e=>{
     if(l0>l1){$('#eErr').textContent='„Mindestens“ darf nicht heller sein als „höchstens“.';return}
     const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000);
     change('p:'+id);hideLayer('scan');toast('Gespeichert');openCard(id);return}
+  if(t.closest('#vKeep')){if(SC.as)savePlant();return}
   if(t.closest('#vSugg')){const s=SC.sugg;if(!s)return;SC.room=s.room;SC.x=s.x;SC.y=s.y;SC.as=s.a;RS.mark={x:s.x,y:s.y};
     if(RS.room!==s.room){openRoom(s.room,{place:{h:SC.h,id:SC.edit},mark:{x:s.x,y:s.y}})}RS.sugg=null;
-    $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();if(!RM())startPlay();return}
+    $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').hidden=false;$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();if(!RM())startPlay();return}
   if(t.closest('#scCamBtn')){return}
 });
 $('#fCam').onchange=e=>onPhoto(e.target.files[0]);$('#fPick').onchange=e=>onPhoto(e.target.files[0]);
 $('#rfMain').onclick=()=>{if($('#rfMain').dataset.mode==='save'){savePlant()}else checkSpot()};
 $('#rfBack').onclick=()=>{hideLayer('room');SC.step=3;renderScan()};
 document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{if(!RS.place)return;RS.place.h=+b.dataset.h;SC.h=RS.place.h;document.querySelectorAll('#hSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  $('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom()});
+  $('#rfMain').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom()});
 document.querySelectorAll('#dSeg button').forEach(b=>b.onclick=()=>{stopPlay();setDMode(b.dataset.d)});
 $('#tRange').oninput=e=>{stopPlay();RS.min=+e.target.value;drawRoom()};
 $('#play').onclick=()=>{if(RS.play)stopPlay();else startPlay()};
