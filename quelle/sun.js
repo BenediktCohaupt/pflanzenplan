@@ -96,6 +96,6 @@ const SUN=(()=>{
     }
     return {sunH:sunMin/60, lux:steps?luxSum/steps:0, dayH:steps*10/60, hits};
   }
-  return {pos,dir,lights,direct,day,skyFactor,inPoly,centroid,outward,rad};
+  return {pos,dir,lights,direct,day,skyFactor,inPoly,centroid,outward,obst,rad};
 })();
 if(typeof module!=='undefined') module.exports=SUN;

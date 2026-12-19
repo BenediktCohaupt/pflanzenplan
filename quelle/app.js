@@ -28,7 +28,7 @@ const cd={};function cooldown(k,ms){const n=Date.now();if(cd[k]&&n-cd[k]<ms){toa
 /* ---------- Helfer ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const okImg=u=>typeof u==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)&&u.length<40000; // nur eigene Vorschaubilder
+const okImg=u=>typeof u==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)&&u.length<60000; // nur eigene Vorschaubilder (240 px)
 const LS={get(k,d){try{const v=localStorage.getItem(PFX+'.'+k);return v?JSON.parse(v):d}catch(e){return d}},
           set(k,v){try{localStorage.setItem(PFX+'.'+k,JSON.stringify(v))}catch(e){toast('Speicher voll – Sicherung empfohlen')}},
           del(k){try{localStorage.removeItem(PFX+'.'+k)}catch(e){}}};
@@ -59,6 +59,7 @@ function holdBtn(el,label,action){
 }
 const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  pic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
 
 /* ---------- Daten bereinigen: ALLES von außen läuft hier durch ---------- */
@@ -214,28 +215,136 @@ function line(c,v,a,b){const A=v.P(a[0],a[1]),B=v.P(b[0],b[1]);c.beginPath();c.m
 function cellFill(c,v,x,y,cs){const A=v.P(x,y),B=v.P(x+cs,y+cs);c.fillRect(Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.abs(B[0]-A[0])+.6,Math.abs(B[1]-A[1])+.6)}
 function bboxOf(pts){const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
 const FLAT_B=(()=>{const all=ROOMS.flatMap(r=>r.poly);PLAN.walls.forEach(w=>{all.push([w[0],w[1]],[w[2],w[3]])});return bboxOf(all)})();
-function drawStructure(c,v,opt){
-  if(!(opt&&opt.noFill))for(const r of ROOMS){polyPath(c,v,r.poly);c.fillStyle=r.outdoor?'#101a12':(opt&&opt.room===r.id?'#1a1e28':'#141720');c.fill();
-    if(r.outdoor){c.save();c.clip();c.strokeStyle='#1c2a1f';c.lineWidth=1;const b=bboxOf(r.poly);for(let k=-40;k<40;k++)line(c,v,[b[0]+k*.25,b[1]],[b[0]+k*.25+12,b[1]+12]);c.restore()}}
-  for(const o of PLAN.obstacles||[]){c.setLineDash([4,4]);c.strokeStyle='#5a6070';c.lineWidth=1;
+function drawStructure(c,v,opt){opt=opt||{};
+  if(!opt.noFill){drawFloors(c,v);drawFurniture(c,v)}
+  for(const o of PLAN.obstacles||[]){c.setLineDash([5,4]);c.strokeStyle='rgba(200,205,215,.55)';c.lineWidth=1.2;
     if(o.h!=null){rectPath(c,v,o.x0,o.y0,o.x1,o.y1);c.stroke()}else{c.lineWidth=3;line(c,v,[o.x0,o.vy],[o.x1,o.vy])}
     c.setLineDash([])}
-  c.fillStyle='#3a3f4b';for(const w of PLAN.walls){rectPath(c,v,w[0],w[1],w[2],w[3]);c.fill()}
-  for(const d of PLAN.doors){const gl=d.glass||d.drawGlass;c.strokeStyle=gl?'#6db7ff':'#0b0c10';c.lineWidth=Math.max(3,.14*v.s);line(c,v,d.a,d.b);
-    if(!gl){c.strokeStyle='#8a6a3a';c.lineWidth=1.5;line(c,v,d.a,d.b)}}
-  c.strokeStyle='#6db7ff';c.lineWidth=Math.max(3,.1*v.s);c.lineCap='butt';
-  for(const f of PLAN.windows)line(c,v,f.a,f.b);
+  c.fillStyle='#d7d3cb';for(const w of PLAN.walls){rectPath(c,v,w[0],w[1],w[2],w[3]);c.fill()}
+  c.lineCap='butt';
+  for(const d of PLAN.doors){const gl=d.glass||d.drawGlass;c.strokeStyle=gl?'#9fd8ff':'#7b6c5c';c.lineWidth=Math.max(3,.16*v.s);line(c,v,d.a,d.b);
+    if(gl){c.strokeStyle='#3f86c4';c.lineWidth=1;line(c,v,d.a,d.b)}}
+  for(const f of PLAN.windows){c.strokeStyle='#bfe6ff';c.lineWidth=Math.max(3,.12*v.s);line(c,v,f.a,f.b);c.strokeStyle='#3f86c4';c.lineWidth=1;line(c,v,f.a,f.b)}
 }
 function drawNorth(c,v,x,y){const a=-PLAN.meta.north*Math.PI/180,nv=v.D(Math.sin(a),Math.cos(a)),ang=Math.atan2(nv[0],-nv[1]);
   c.save();c.translate(x,y);c.rotate(ang);
   c.fillStyle='#1a1d26';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
   c.fillStyle='#9aa1ad';c.beginPath();c.moveTo(0,12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
   c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
-function plantDot(c,v,p,sel){const [X,Y]=v.P(p.x,p.y),r=sel?11:9;
-  if(isDue(p)){c.strokeStyle='#4aa3ff';c.lineWidth=3;c.beginPath();c.arc(X,Y,r+4,0,7);c.stroke()}
-  c.fillStyle=p.ok&&p.ok!=='ok'?'#ff7a66':'#5fd38d';c.beginPath();c.arc(X,Y,r,0,7);c.fill();
-  c.strokeStyle='#06170d';c.lineWidth=1.6;c.beginPath();c.moveTo(X,Y+5);c.lineTo(X,Y-1);c.moveTo(X,Y);c.quadraticCurveTo(X+1,Y-6,X+6,Y-6);c.quadraticCurveTo(X+5,Y-1,X,Y);c.stroke()}
+// Pflanze als rundes Foto mit Statusring; Tropfen = heute gießen
+const IMGC={};
+function plantImg(id,p){if(!p.img)return null;let e=IMGC[id];if(e&&e.src===p.img)return e.ok?e.im:null;
+  const im=new Image();e=IMGC[id]={src:p.img,im,ok:false};im.onload=()=>{e.ok=true;requestAnimationFrame(()=>{drawFlat();if(!$('#L-room').hidden)drawRoom()})};im.src=p.img;return null}
+function plantDot(c,v,p,id,o){o=o||{};const [X,Y]=v.P(p.x,p.y),r=o.r||12;
+  const ring=p.ok==='ok'?'#5fd38d':p.ok?'#ff7a66':'#9aa1ad';
+  c.save();c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;c.fillStyle=ring;c.beginPath();c.arc(X,Y,r+2.5,0,7);c.fill();c.restore();
+  const im=plantImg(id,p);c.save();c.beginPath();c.arc(X,Y,r,0,7);c.clip();
+  if(im){c.drawImage(im,X-r,Y-r,2*r,2*r)}
+  else{const g=c.createRadialGradient(X-r*.3,Y-r*.4,1,X,Y,r);g.addColorStop(0,'#3d8f5f');g.addColorStop(1,'#1d4a31');c.fillStyle=g;c.fillRect(X-r,Y-r,2*r,2*r);
+    const k=r/12;c.strokeStyle='#bff0d2';c.lineWidth=1.6*k;c.lineCap='round';c.beginPath();c.moveTo(X,Y+6*k);c.lineTo(X,Y-1*k);
+    c.moveTo(X,Y+1*k);c.quadraticCurveTo(X+1*k,Y-6*k,X+6*k,Y-6*k);c.quadraticCurveTo(X+5*k,Y,X,Y+1*k);
+    c.moveTo(X,Y+3*k);c.quadraticCurveTo(X-1*k,Y-3*k,X-5.5*k,Y-3*k);c.quadraticCurveTo(X-5*k,Y+2*k,X,Y+3*k);c.stroke()}
+  c.restore();
+  if(isDue(p)){const bx=X+r*.78,by=Y-r*.78,br=Math.max(6,r*.45);c.fillStyle='#0b0c10';c.beginPath();c.arc(bx,by,br+2,0,7);c.fill();
+    c.fillStyle='#4aa3ff';c.beginPath();c.moveTo(bx,by-br*.95);c.bezierCurveTo(bx+br*.9,by,bx+br*.75,by+br*.85,bx,by+br*.85);c.bezierCurveTo(bx-br*.75,by+br*.85,bx-br*.9,by,bx,by-br*.95);c.fill()}
+  if(o.label){c.font='500 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='top';const t=p.n.length>16?p.n.slice(0,15)+'…':p.n,tw=c.measureText(t).width;
+    c.fillStyle='#0b0c10cc';c.beginPath();c.roundRect?c.roundRect(X-tw/2-6,Y+r+5,tw+12,17,8):c.rect(X-tw/2-6,Y+r+5,tw+12,17);c.fill();c.fillStyle='#eef0f4';c.fillText(t,X,Y+r+7.5)}
+}
 
+/* ---------- Böden und Möbel (nach Benedikts Fotos) ---------- */
+// Musterkacheln in Metern; die Ansicht legt sie per Matrix in Plankoordinaten, damit sie mitdrehen
+function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+const FLOORPAT={};
+function floorTile(kind){
+  if(FLOORPAT[kind])return FLOORPAT[kind];const PX=100;let m,cv,x;
+  const mk=(wm,hm)=>{cv=document.createElement('canvas');cv.width=Math.round(wm*PX);cv.height=Math.round(hm*PX);x=cv.getContext('2d');m=wm};
+  const R=rnd(kind.length*977+13);
+  if(kind==='oak'){mk(2.4,.8);const H=20;for(let row=0;row<4;row++){const off=row%2?60:0;for(let k=-1;k<3;k++){const x0=k*120+off,l=150+R()*18-9;
+      x.fillStyle=`hsl(${30+R()*5},${26+R()*8}%,${l/3.1}%)`;x.fillRect(x0,row*H,120,H);
+      x.strokeStyle='rgba(60,40,20,.18)';x.lineWidth=1;for(let g=0;g<4;g++){const gy=row*H+3+R()*14;x.beginPath();x.moveTo(x0,gy);x.bezierCurveTo(x0+40,gy+R()*3-1.5,x0+80,gy+R()*3-1.5,x0+120,gy);x.stroke()}
+      x.fillStyle='rgba(30,20,10,.45)';x.fillRect(x0,row*H,1,H)}
+    x.fillStyle='rgba(30,20,10,.35)';x.fillRect(0,row*H,240,1)}}
+  else if(kind==='tile'){mk(.4,.4);x.fillStyle='#8f959b';x.fillRect(0,0,40,40);for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle=`hsl(210,6%,${74+R()*4}%)`;x.fillRect(i*10+.6,j*10+.6,8.8,8.8)}}
+  else if(kind==='dark'||kind==='light'){mk(1.2,.6);x.fillStyle=kind==='dark'?'#33363b':'#857d73';x.fillRect(0,0,120,60);
+    for(let j=0;j<2;j++)for(let i=-1;i<2;i++){x.fillStyle=kind==='dark'?`hsl(220,4%,${29+R()*3}%)`:`hsl(32,9%,${55+R()*3}%)`;x.fillRect(i*60+(j?30:0)+.7,j*30+.7,58.6,28.6)}}
+  else{mk(2,.58);for(let j=0;j<4;j++){x.fillStyle=`hsl(25,${28+R()*6}%,${26+R()*4}%)`;x.fillRect(0,j*14.5,200,14.5);x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,j*14.5,200,1.4);
+      x.strokeStyle='rgba(0,0,0,.18)';for(let g=0;g<3;g++){const gy=j*14.5+3+g*4;x.beginPath();x.moveTo(0,gy);x.lineTo(200,gy);x.stroke()}x.fillStyle='rgba(0,0,0,.4)';x.fillRect(80+j*30,j*14.5,1.2,14.5)}}
+  return FLOORPAT[kind]={cv,m,px:cv.width};
+}
+function floorFill(c,v,kind,rot){const t=floorTile(kind),p=c.createPattern(t.cv,'repeat'),k=t.m/t.px;
+  const P0=v.P(0,0),EX=v.P(1,0),EY=v.P(0,1);let a=[EX[0]-P0[0],EX[1]-P0[1]],b=[EY[0]-P0[0],EY[1]-P0[1]];if(rot){const q=a;a=b;b=q}
+  try{p.setTransform(new DOMMatrix([a[0]*k,a[1]*k,b[0]*k,b[1]*k,P0[0],P0[1]]))}catch(e){}return p}
+// Dielen laufen in langen Räumen längs
+const FLOOR_ROT={B:0,A:1,C:0,F:1,K:1,E:1,G:0,D:0};
+function drawFloors(c,v,ids){for(const r of ROOMS){if(ids&&!ids.includes(r.id))continue;const kind=(PLAN.floor||{})[r.id]||'oak';polyPath(c,v,r.poly);c.fillStyle=floorFill(c,v,kind,FLOOR_ROT[r.id]);c.fill()}}
+// Bildschirm-Rechteck eines Plan-Rechtecks und Blickrichtung ("vorne") eines Möbels
+function sRect(v,r){const A=v.P(r[0],r[1]),B=v.P(r[2],r[3]);return {x:Math.min(A[0],B[0]),y:Math.min(A[1],B[1]),w:Math.abs(B[0]-A[0]),h:Math.abs(B[1]-A[1])}}
+const DIRV={N:[0,1],S:[0,-1],E:[1,0],W:[-1,0]};
+function sDir(v,f){const d=v.D(...(DIRV[f]||[0,-1]));return [Math.sign(Math.round(d[0])),Math.sign(Math.round(d[1]))]}
+// Streifen eines Rechtecks an der Seite d (Bildschirmrichtung) mit Dicke t
+function strip(q,d,t){return d[0]>0?{x:q.x+q.w-t,y:q.y,w:t,h:q.h}:d[0]<0?{x:q.x,y:q.y,w:t,h:q.h}:d[1]>0?{x:q.x,y:q.y+q.h-t,w:q.w,h:t}:{x:q.x,y:q.y,w:q.w,h:t}}
+function inset(q,a){return {x:q.x+a,y:q.y+a,w:Math.max(0,q.w-2*a),h:Math.max(0,q.h-2*a)}}
+function rr(c,q,rad,fill,stroke,lw){c.beginPath();if(c.roundRect)c.roundRect(q.x,q.y,q.w,q.h,Math.min(rad,q.w/2,q.h/2));else c.rect(q.x,q.y,q.w,q.h);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||1;c.stroke()}}
+function circ(c,x,y,r,fill,stroke,lw){c.beginPath();c.arc(x,y,Math.max(.5,r),0,7);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||1;c.stroke()}}
+function drawFurniture(c,v,room){
+  const s=v.s;
+  for(const f of PLAN.furn||[]){
+    if(room){const pt=f.r?[(f.r[0]+f.r[2])/2,(f.r[1]+f.r[3])/2]:f.c;if(!SUN.inPoly(pt,RID[room].poly))continue}
+    const q=f.r?sRect(v,f.r):null,fd=f.f?sDir(v,f.f):[0,1],bd=[-fd[0],-fd[1]],side=fd[0]?[0,1]:[1,0];
+    const depth=q?(fd[0]?q.w:q.h):0,len=q?(fd[0]?q.h:q.w):0;
+    c.save();
+    const shadow=b=>{c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=b*s;c.shadowOffsetY=.03*s};const noSh=()=>{c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0};
+    switch(f.t){
+      case 'rug':if(f.c==='zebra'){rr(c,q,.03*s,'#e8e4dc');c.save();c.beginPath();c.rect(q.x,q.y,q.w,q.h);c.clip();c.strokeStyle='#17181a';c.lineWidth=.07*s;const long=q.w>q.h,L=long?q.w:q.h,n=Math.round(L/(.17*s));
+          for(let i=1;i<n;i++){const t=i/n;c.beginPath();if(long){const X=q.x+t*q.w;c.moveTo(X-.05*s,q.y);c.quadraticCurveTo(X+.06*s,q.y+q.h/2,X-.04*s,q.y+q.h)}else{const Y=q.y+t*q.h;c.moveTo(q.x,Y-.05*s);c.quadraticCurveTo(q.x+q.w/2,Y+.06*s,q.x+q.w,Y-.04*s)}c.stroke()}
+          c.lineWidth=.05*s;c.beginPath();long?(c.moveTo(q.x,q.y+q.h/2),c.lineTo(q.x+q.w,q.y+q.h/2)):(c.moveTo(q.x+q.w/2,q.y),c.lineTo(q.x+q.w/2,q.y+q.h));c.stroke();c.restore()}
+        else rr(c,q,.04*s,f.c);break;
+      case 'rugr':{const [X,Y]=v.P(...f.c);circ(c,X,Y,f.rad*s,'#d9d1c2');circ(c,X,Y,f.rad*s*.86,null,'rgba(120,110,95,.35)',.02*s);break}
+      case 'sofa':{shadow(.08);rr(c,q,.08*s,'#b7ab95');noSh();rr(c,strip(q,bd,depth*.26),.06*s,'#a69a84');
+        const ar=len*.08;rr(c,strip(q,side,ar),.05*s,'#a69a84');rr(c,strip(q,[-side[0],-side[1]],ar),.05*s,'#a69a84');
+        c.strokeStyle='rgba(80,70,55,.45)';c.lineWidth=1;for(const t of [1/3,2/3]){c.beginPath();if(fd[0]){const Y=q.y+ar+(q.h-2*ar)*t;c.moveTo(q.x,Y);c.lineTo(q.x+q.w,Y)}else{const X=q.x+ar+(q.w-2*ar)*t;c.moveTo(X,q.y);c.lineTo(X,q.y+q.h)}c.stroke()}
+        const pl=strip(q,bd,depth*.45);rr(c,{x:pl.x+(fd[0]?0:len*.12),y:pl.y+(fd[0]?len*.12:0),w:fd[0]?pl.w:len*.16,h:fd[0]?len*.16:pl.h},.04*s,'#d8cfbd');
+        const ts=strip(q,[-side[0],-side[1]],len*.28);rr(c,ts,.05*s,'#1d1e22');break}
+      case 'armchair':{shadow(.06);rr(c,q,.1*s,'#c2b47a');noSh();rr(c,strip(q,bd,depth*.3),.08*s,'#ad9f66');rr(c,strip(q,side,len*.16),.06*s,'#ad9f66');rr(c,strip(q,[-side[0],-side[1]],len*.16),.06*s,'#ad9f66');break}
+      case 'sideboard':case 'dresser':case 'night':{shadow(.05);rr(c,q,.02*s,f.t==='night'?'#4b3324':'#5b3b29');noSh();rr(c,inset(q,.03*s),.015*s,null,'rgba(255,220,180,.12)',1);
+        if(f.tv){const tvq=strip(q,bd,depth*.35);const tq=fd[0]?{x:tvq.x,y:tvq.y+q.h*.12,w:tvq.w,h:q.h*.76}:{x:tvq.x+q.w*.12,y:tvq.y,w:q.w*.76,h:tvq.h};rr(c,inset(tq,depth*.08),.01*s,'#0c0d10')}break}
+      case 'console':{c.strokeStyle='#2a2c30';c.lineWidth=.04*s;rr(c,inset(q,.02*s),.01*s,'rgba(60,62,68,.5)','#2a2c30',.035*s);break}
+      case 'shelf':{rr(c,q,.01*s,'rgba(160,166,172,.35)','#a0a6ac',.03*s);c.strokeStyle='#a0a6ac';c.lineWidth=1;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x+q.w,q.y+q.h);c.moveTo(q.x+q.w,q.y);c.lineTo(q.x,q.y+q.h);c.stroke();break}
+      case 'basket':{const [X,Y]=v.P(...f.c);shadow(.05);circ(c,X,Y,f.rad*s,'#4f5257');noSh();circ(c,X,Y,f.rad*s*.72,'#d9d2c4');break}
+      case 'dining':{const [X,Y]=v.P(...f.c),R=f.rad*s;for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,cx=X+Math.cos(a)*R*1.18,cy=Y+Math.sin(a)*R*1.18;
+          c.save();c.translate(cx,cy);c.rotate(a);shadow(.04);rr(c,{x:-.22*s,y:-.21*s,w:.44*s,h:.42*s},.06*s,'#1b1c1f');noSh();rr(c,{x:.13*s,y:-.21*s,w:.09*s,h:.42*s},.03*s,'#2b2d31');c.restore()}
+        shadow(.06);circ(c,X,Y,R,'#3b2a21');noSh();circ(c,X,Y,R*.92,null,'rgba(255,220,180,.10)',1);break}
+      case 'bistro':{const [X,Y]=v.P(...f.c),R=f.rad*s;for(const a of [Math.PI*.15,Math.PI*1.15]){const cx=X+Math.cos(a)*R*1.5,cy=Y+Math.sin(a)*R*1.5;rr(c,{x:cx-.2*s,y:cy-.2*s,w:.4*s,h:.4*s},.04*s,'#8a6a4a','#5d4630',1)}
+        shadow(.04);circ(c,X,Y,R,'#a07a55');noSh();break}
+      case 'desk':case 'deskw':{shadow(.05);rr(c,q,.02*s,f.t==='desk'?'#1f2024':'#a27d58');noSh();
+        if(f.mon){const m=strip(q,bd,depth*.22);const mq=fd[0]?{x:m.x,y:m.y+q.h*.15,w:m.w*.6,h:q.h*.7}:{x:m.x+q.w*.15,y:m.y+m.h*.25,w:q.w*.7,h:m.h*.55};rr(c,mq,.01*s,'#3a4a6a')}break}
+      case 'ochair':{const [X,Y]=v.P(...f.c);shadow(.05);circ(c,X,Y,f.rad*s,'#2c2e33');noSh();circ(c,X,Y,f.rad*s*.6,'#3d4046');break}
+      case 'tall':case 'cabinet':{shadow(.06);rr(c,q,.02*s,'#1c1d21');noSh();c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=1;const n=Math.max(2,Math.round(Math.max(q.w,q.h)/(.4*s)));c.beginPath();
+        for(let i=1;i<n;i++){if(q.w>q.h){const X=q.x+q.w*i/n;c.moveTo(X,q.y);c.lineTo(X,q.y+q.h)}else{const Y=q.y+q.h*i/n;c.moveTo(q.x,Y);c.lineTo(q.x+q.w,Y)}}c.stroke();break}
+      case 'pouf':{shadow(.04);rr(c,q,.08*s,'#d6cfc2');noSh();c.strokeStyle='rgba(120,110,95,.4)';c.lineWidth=1;const n=4;c.beginPath();for(let i=1;i<n;i++){if(q.w>q.h){const X=q.x+q.w*i/n;c.moveTo(X,q.y);c.lineTo(X,q.y+q.h)}else{const Y=q.y+q.h*i/n;c.moveTo(q.x,Y);c.lineTo(q.x+q.w,Y)}}c.stroke();break}
+      case 'mirror':{rr(c,q,0,'#111214');break}
+      case 'counter':{shadow(.05);rr(c,q,.01*s,'#a47a4c');noSh();rr(c,strip(q,fd,.03*s),0,'#e9e9e6');
+        if(f.hob){const h=sRect(v,[f.r[0]+.05,f.hob-.3,f.r[2]-.05,f.hob+.3]);rr(c,h,.02*s,'#111214');for(const [a,b] of [[.28,.28],[.72,.28],[.28,.72],[.72,.72]])circ(c,h.x+h.w*a,h.y+h.h*b,Math.min(h.w,h.h)*.16,null,'#4a4c50',1)}
+        if(f.sink){const h=sRect(v,[f.r[0]+.08,f.sink-.25,f.r[2]-.08,f.sink+.25]);rr(c,h,.04*s,'#b9bdc1','#8d9195',1);rr(c,inset(h,.04*s),.03*s,'#9ea3a8')}break}
+      case 'fridge':{shadow(.07);rr(c,q,.02*s,'#aeb2b6');noSh();rr(c,inset(q,.04*s),.01*s,null,'rgba(0,0,0,.15)',1);break}
+      case 'tub':{shadow(.04);rr(c,q,.06*s,'#eceeee');noSh();rr(c,inset(q,.07*s),.2*s,'#dde5ea');break}
+      case 'sink':{rr(c,q,.05*s,'#eceeee');const b=inset(q,.07*s);c.beginPath();c.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,7);c.fillStyle='#d6dde2';c.fill();break}
+      case 'wc':{const t=strip(q,bd,depth*.3);rr(c,t,.03*s,'#eceeee');const bq=strip(q,fd,depth*.72);c.beginPath();c.ellipse(bq.x+bq.w/2,bq.y+bq.h/2,bq.w/2,bq.h/2,0,0,7);c.fillStyle='#eceeee';c.fill();c.strokeStyle='#c6cbcf';c.stroke();break}
+      case 'shower':{rr(c,q,.03*s,'#e6e9ea');rr(c,inset(q,.05*s),.03*s,null,'#c4c9cc',1);const [X,Y]=[q.x+q.w*.3,q.y+q.h*.6];circ(c,X,Y,.035*s,'#9aa0a4');break}
+      case 'bed':{shadow(.08);rr(c,q,.04*s,'#5e6166');noSh();const m=inset(q,.05*s);rr(c,m,.04*s,'#e4e0d8');
+        const hb=strip(q,bd,.1*s);rr(c,hb,.03*s,'#8e9298');
+        const pz=strip(m,bd,depth*.2);const pa=fd[0]?[{x:pz.x,y:pz.y+pz.h*.06,w:pz.w,h:pz.h*.4},{x:pz.x,y:pz.y+pz.h*.54,w:pz.w,h:pz.h*.4}]:[{x:pz.x+pz.w*.06,y:pz.y,w:pz.w*.4,h:pz.h},{x:pz.x+pz.w*.54,y:pz.y,w:pz.w*.4,h:pz.h}];
+        for(const p of pa)rr(c,inset(p,.03*s),.05*s,'#f1eee8','#cfc9be',1);
+        const du=strip(m,fd,depth*.7);rr(c,du,.05*s,'#2e5d5a');c.strokeStyle='rgba(180,220,210,.18)';c.lineWidth=1;for(let i=1;i<6;i++){c.beginPath();if(fd[0]){const X=du.x+du.w*i/6;c.moveTo(X,du.y);c.lineTo(X,du.y+du.h)}else{const Y=du.y+du.h*i/6;c.moveTo(du.x,Y);c.lineTo(du.x+du.w,Y)}c.stroke()}break}
+      case 'rack':{rr(c,q,.01*s,'rgba(235,235,235,.85)');const R2=rnd(7),n=Math.round(len/(.05*s));for(let i=1;i<n-1;i++){c.strokeStyle=`hsl(${R2()*360},${20+R2()*25}%,${25+R2()*35}%)`;c.lineWidth=Math.max(1,.03*s);c.beginPath();
+          if(fd[0]){const Y=q.y+q.h*i/n;c.moveTo(q.x+q.w*.15,Y);c.lineTo(q.x+q.w*.85,Y)}else{const X=q.x+q.w*i/n;c.moveTo(X,q.y+q.h*.15);c.lineTo(X,q.y+q.h*.85)}c.stroke()}break}
+      case 'lounge':{shadow(.06);rr(c,q,.05*s,'#3d4046');noSh();c.strokeStyle='rgba(255,255,255,.12)';c.lineWidth=1;const R3=rnd(3);for(let i=0;i<9;i++){c.beginPath();const x0=q.x+R3()*q.w,y0=q.y+R3()*q.h;c.moveTo(x0,y0);c.quadraticCurveTo(x0+R3()*20-10,y0+R3()*20-10,x0+R3()*30-15,y0+R3()*30-15);c.stroke()}break}
+    }
+    c.restore();
+  }
+}
+
+function labelPill(c,t,x,y,fs){const w=c.measureText(t).width;c.fillStyle='rgba(11,12,16,.72)';c.beginPath();c.roundRect?c.roundRect(x-5,y-3,w+10,fs+6,(fs+6)/2):c.rect(x-5,y-3,w+10,fs+6);c.fill();c.fillStyle='#eef0f4';c.fillText(t,x,y)}
 /* ---------- Wohnung (Draufsicht gesamt) ---------- */
 let flatV=null;
 function drawFlat(){
@@ -247,10 +356,10 @@ function drawFlat(){
     let fs=13;c.font=`500 ${fs}px Rubik,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px Rubik,sans-serif`}
     if(c.measureText(r.name).width>bw){ // schmaler Raum: senkrecht beschriften
       const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px Rubik,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
-      c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);c.fillStyle='#c6cad3';c.fillText(r.name,0,0);c.restore();continue}
+      c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);labelPill(c,r.name,0,0,fs);c.restore();continue}
     // Beschriftung oben links im Raum (bei L-Form im ersten Punkt, der im Raum liegt)
-    c.fillStyle='#c6cad3';c.fillText(r.name,b[0]+7,b[1]+(r.outdoor?6:8))}
-  Object.values(S.plants).forEach(p=>{if(p.room)plantDot(c,v,p)});
+    labelPill(c,r.name,b[0]+8,b[1]+(r.outdoor?7:9),fs)}
+  Object.entries(S.plants).forEach(([id,p])=>{if(p.room)plantDot(c,v,p,id,{r:11})});
   drawNorth(c,v,w-28,30);
 }
 function tapFlat(e){
@@ -265,39 +374,90 @@ function tapFlat(e){
 const RS={room:null,dmode:'today',min:720,play:null,heat:false,heatCache:{},place:null,mark:null,sugg:null,onPlace:null};
 function simDate(){const n=new Date(),y=n.getFullYear();const d=RS.dmode==='summer'?new Date(y,5,21):RS.dmode==='winter'?new Date(y,11,21):new Date(y,n.getMonth(),n.getDate());
   d.setHours(0,RS.min,0,0);return d}
-function roomBox(r){const b=bboxOf(r.poly);const m=r.outdoor?.3:.55;return [b[0]-m,b[1]-m,b[2]+m,b[3]+m]}
+function roomBox(r){const b=bboxOf(r.poly);const m=r.outdoor?.5:1.1;return [b[0]-m,b[1]-m,b[2]+m,b[3]+m]}
 let roomV=null;
+const OFF={};function offCanvas(k,w,h){let o=OFF[k];if(!o){o=OFF[k]=document.createElement('canvas')}if(o.width!==w||o.height!==h){o.width=w;o.height=h}const x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);return {o,x}}
+// Plan-Raster (i = x, j = y) → Bildschirm als affine Abbildung, damit ein kleines Bild weich hochskaliert werden kann
+function gridTransform(c,v,x0,y0,cell){const P0=v.P(x0,y0),PX=v.P(x0+cell,y0),PY=v.P(x0,y0+cell);c.transform(PX[0]-P0[0],PX[1]-P0[1],PY[0]-P0[0],PY[1]-P0[1],P0[0],P0[1])}
+// Wärmekarte: Sonnenstunden je 20-cm-Feld, als kleines Bild berechnet und weich gezeichnet
+function heatImage(r,z,day){
+  const b=bboxOf(r.poly),cell=.2,nx=Math.ceil((b[2]-b[0])/cell)+2,ny=Math.ceil((b[3]-b[1])/cell)+2,x0=b[0]-cell,y0=b[1]-cell;
+  const val=new Float32Array(nx*ny).fill(-1);
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const pt=[x0+(i+.5)*cell,y0+(j+.5)*cell,z];if(!SUN.inPoly(pt,r.poly))continue;val[j*nx+i]=SUN.day(PLAN,r.id,pt,day).sunH}
+  // Felder außerhalb mit dem nächsten Nachbarn füllen, damit der Rand beim Hochskalieren nicht dunkel ausfranst
+  for(let it=0;it<3;it++){const cp=val.slice();for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){if(cp[j*nx+i]>=0)continue;let s=0,n=0;
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,bb=j+dj;if(a<0||bb<0||a>=nx||bb>=ny)continue;const q=cp[bb*nx+a];if(q>=0){s+=q;n++}}if(n)val[j*nx+i]=s/n}}
+  const {o,x}=offCanvas('heat'+r.id+z,nx,ny),id=x.createImageData(nx,ny);
+  const ramp=[[0,[40,70,140,.30]],[1,[70,110,170,.42]],[2.5,[230,150,60,.55]],[4.5,[255,200,70,.72]],[7,[255,240,170,.85]]];
+  for(let k=0;k<nx*ny;k++){const h=Math.max(0,val[k]);let A=ramp[0],B=ramp[ramp.length-1];for(let q=0;q<ramp.length-1;q++)if(h>=ramp[q][0]&&h<=ramp[q+1][0]){A=ramp[q];B=ramp[q+1];break}
+    const t=h>=B[0]?1:(h-A[0])/(B[0]-A[0]||1),m=(u,w)=>u+(w-u)*t,ix=k*4;id.data[ix]=m(A[1][0],B[1][0]);id.data[ix+1]=m(A[1][1],B[1][1]);id.data[ix+2]=m(A[1][2],B[1][2]);id.data[ix+3]=255*m(A[1][3],B[1][3])}
+  x.putImageData(id,0,0);const im=document.createElement('canvas');im.width=nx;im.height=ny;im.getContext('2d').drawImage(o,0,0);
+  return {im,x0,y0,cell}}
+// Sonnenflecken exakt: jedes Fenster wird entlang der Sonnenrichtung auf die gewählte Höhe projiziert.
+// Das Fenster wird in kleine Streifen geteilt, damit der Balkon darüber und der Sichtschutz Schatten werfen.
+function sunPatches(x,v,r,d,z,k){
+  const col=f=>`rgba(255,255,255,${Math.min(1,f*k).toFixed(3)})`;
+  const proj=(wx,wy,wz)=>{const t=(wz-z)/d[2];return v.P(wx-d[0]*t,wy-d[1]*t)};
+  const quad=(pts,f)=>{x.fillStyle=col(f);x.strokeStyle=x.fillStyle;x.lineWidth=1;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fill();x.stroke()};
+  if(r.outdoor){if(d[0]<=.02)return;
+    polyPath(x,v,r.poly);x.fillStyle=col(1);x.fill();
+    x.globalCompositeOperation='destination-out';
+    for(const o of PLAN.obstacles||[]){let pts;
+      if(o.h!=null){if(o.h<=z)continue;const t=(o.h-z)/d[2];pts=[[o.x0,o.y0],[o.x1,o.y0],[o.x1,o.y1],[o.x0,o.y1]].map(q=>v.P(q[0]-d[0]*t,q[1]-d[1]*t))}
+      else{const zl=Math.max(o.z0,z);if(zl>=o.z1)continue;pts=[[o.x0,zl],[o.x1,zl],[o.x1,o.z1],[o.x0,o.z1]].map(q=>proj(q[0],o.vy,q[1]))}
+      quad(pts,1-o.tr)}
+    x.globalCompositeOperation='source-over';return}
+  const ops=SUN.lights(PLAN,r.id),NU=24,NV=16;
+  for(const o of ops){const n=o._n||(o._n=SUN.outward(o,r));if(d[0]*n[0]+d[1]*n[1]<=.02)continue;
+    const zl=Math.max(o.z0,z+.01);if(zl>=o.z1)continue;
+    const W=(u,wz)=>[o.a[0]+(o.b[0]-o.a[0])*u,o.a[1]+(o.b[1]-o.a[1])*u,wz];
+    for(let i=0;i<NU;i++){const u0=i/NU,u1=(i+1)/NU;let run=null;
+      const flush=(zb)=>{if(run&&run.f>.02){const A=W(u0,run.z),B=W(u1,run.z),C=W(u1,zb),D=W(u0,zb);quad([proj(...A),proj(...B),proj(...C),proj(...D)],run.f)}};
+      for(let j=0;j<NV;j++){const za=zl+(o.z1-zl)*j/NV,zc=za+(o.z1-zl)/NV/2,w=W((u0+u1)/2,zc);
+        const f=Math.round(SUN.obst([w[0]+n[0]*.02,w[1]+n[1]*.02,zc],d,PLAN.obstacles)*20)/20;
+        if(!run||run.f!==f){flush(za);run={z:za,f}}}
+      flush(o.z1)}}
+}
 function drawRoom(){
   const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
-  const v=roomV=makeView(roomBox(r),w,h,30,ROT());
-  c.save();c.globalAlpha=.35;drawStructure(c,v,{room:r.id});c.restore();
-  polyPath(c,v,r.poly);c.fillStyle='#1a1e28';c.fill();
-  const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id);
-  const z=RS.place?HEIGHTS[RS.place.h].z:.05;
-  c.save();polyPath(c,v,r.poly);c.clip();
-  if(RS.heat){ // Sonnenstunden-Karte
-    const key=r.id+RS.dmode+z,cell=.25;let hm=RS.heatCache[key];
-    if(!hm){hm=[];const b=bboxOf(r.poly),day=new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()));
-      for(let x=b[0];x<b[2];x+=cell)for(let y=b[1];y<b[3];y+=cell){const pt=[x+cell/2,y+cell/2,z];if(!SUN.inPoly(pt,r.poly))continue;const a=SUN.day(PLAN,r.id,pt,day);hm.push([x,y,a.sunH])}
-      RS.heatCache[key]=hm}
-    for(const [x,y,sh] of hm){const k=Math.min(1,sh/6);c.fillStyle=`rgba(${Math.round(40+215*k)},${Math.round(50+157*k)},${Math.round(80-6*k)},${.25+.55*k})`;cellFill(c,v,x,y,cell)}
-  }else if(s.alt>0){ // Sonnenflecken
-    const b=bboxOf(r.poly),cell=Math.max(.04,4/v.s);
-    for(let x=b[0];x<b[2];x+=cell)for(let y=b[1];y<b[3];y+=cell){const pt=[x+cell/2,y+cell/2,z];const hit=SUN.direct(pt,d,ops,r,PLAN.obstacles);
-      if(hit){c.fillStyle=`rgba(255,207,74,${.18+.5*hit.f*Math.min(1,s.alt/25+.3)})`;cellFill(c,v,x,y,cell)}}
-  }
-  c.restore();
+  const dpr=cv.width/w;
+  const v=roomV=makeView(roomBox(r),w,h,24,ROT());
+  const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=s.alt>0&&!RS.heat;
+  const z=RS.place?HEIGHTS[RS.place.h].z:.05,k=.55*Math.min(1,s.alt/20+.35);
+  // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
+  const sd=v.D(d[0],d[1]),L=Math.hypot(sd[0],sd[1])||1,ux=sd[0]/L,uy=sd[1]/L,cx=w/2,cy=h/2,m=20;
+  const tx=ux?((ux>0?w-m:m)-cx)/ux:1e9,ty=uy?((uy>0?h-m:64)-cy)/uy:1e9,tt=Math.min(Math.abs(tx),Math.abs(ty)),sx=cx+ux*tt,sy=cy+uy*tt;
+  // Draußen: warmes Licht von der Sonnenseite und Lichtbahnen auf die Fenster
+  c.fillStyle='#0d0f14';c.fillRect(0,0,w,h);
+  if(up){const g=c.createLinearGradient(sx,sy,sx-ux*Math.max(w,h)*1.2,sy-uy*Math.max(w,h)*1.2);g.addColorStop(0,`rgba(255,207,74,${.10+.12*k})`);g.addColorStop(1,'rgba(255,207,74,0)');c.fillStyle=g;c.fillRect(0,0,w,h);
+    const far=60;for(const o of r.outdoor?[]:ops){const n=o._n||(o._n=SUN.outward(o,r));if(d[0]*n[0]+d[1]*n[1]<=.02)continue;
+      const A=v.P(o.a[0],o.a[1]),B=v.P(o.b[0],o.b[1]),A2=v.P(o.a[0]+d[0]/Math.hypot(d[0],d[1])*far,o.a[1]+d[1]/Math.hypot(d[0],d[1])*far),B2=v.P(o.b[0]+d[0]/Math.hypot(d[0],d[1])*far,o.b[1]+d[1]/Math.hypot(d[0],d[1])*far);
+      const gb=c.createLinearGradient((A[0]+B[0])/2,(A[1]+B[1])/2,sx,sy);gb.addColorStop(0,`rgba(255,214,110,${.22+.2*k})`);gb.addColorStop(1,'rgba(255,214,110,.04)');
+      c.fillStyle=gb;c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(B2[0],B2[1]);c.lineTo(A2[0],A2[1]);c.closePath();c.fill()}}
+  // Haus: Böden und Möbel wie in echt; Nachbarräume stark, der Raum selbst leicht abgedunkelt (Schatten)
+  const {o:base,x:bx}=offCanvas('base',cv.width,cv.height);bx.setTransform(dpr,0,0,dpr,0,0);drawFloors(bx,v);drawFurniture(bx,v);
+  c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0);c.restore();
+  for(const q of ROOMS){polyPath(c,v,q.poly);c.fillStyle=q.id===r.id?`rgba(6,8,18,${RS.heat?.55:up?.45:.62})`:'rgba(11,12,16,.74)';c.fill()}
+  if(RS.heat){const key=r.id+RS.dmode+z;let hm=RS.heatCache[key];
+    if(!hm){hm=RS.heatCache[key]=heatImage(r,z,new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())))}
+    c.save();polyPath(c,v,r.poly);c.clip();gridTransform(c,v,hm.x0,hm.y0,hm.cell);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(hm.im,0,0);c.restore()}
+  else if(up){const {o:mk,x}=offCanvas('sun',cv.width,cv.height);x.setTransform(dpr,0,0,dpr,0,0);
+    x.save();polyPath(x,v,r.poly);x.clip();sunPatches(x,v,r,d,z,Math.min(1,.55+k));x.restore();
+    // Maske mit dem unverdunkelten Boden füllen und warm tönen: so sieht man den sonnigen Boden
+    x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-in';x.drawImage(base,0,0);
+    x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(255,200,95,${.16+.2*k})`;x.fillRect(0,0,mk.width,mk.height);x.globalCompositeOperation='source-over';
+    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(mk,0,0);c.restore()}
+  // Wände, Türen, Fenster; Nachbarräume gedämpft
   drawStructure(c,v,{room:r.id,noFill:true});
-  // Sonne am Rand in ihrer Richtung + Strahlen zu beleuchteten Öffnungen
-  const sd=v.D(d[0],d[1]),L=Math.hypot(sd[0],sd[1])||1,cx=w/2,cy=h/2,R=Math.min(w,h)/2-20,sx=cx+sd[0]/L*R,sy=cy+sd[1]/L*R;
-  if(s.alt>0){
-    for(const o of r.outdoor?[]:ops){const n=SUN.outward(o,r);if(d[0]*n[0]+d[1]*n[1]<=.02)continue;const [mx,my]=v.P((o.a[0]+o.b[0])/2,(o.a[1]+o.b[1])/2);
-      c.strokeStyle='#ffcf4a55';c.lineWidth=2;c.setLineDash([5,6]);c.beginPath();c.moveTo(sx,sy);c.lineTo(mx,my);c.stroke();c.setLineDash([])}
-    const g=c.createRadialGradient(sx,sy,2,sx,sy,26);g.addColorStop(0,'#fff3c4');g.addColorStop(.35,'#ffcf4a');g.addColorStop(1,'#ffcf4a00');c.fillStyle=g;c.beginPath();c.arc(sx,sy,26,0,7);c.fill();
-  }else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,9,0,7);c.fill()}
-  Object.entries(S.plants).forEach(([id,p])=>{if(p.room===r.id&&!(RS.place&&RS.place.id===id))plantDot(c,v,p)});
-  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,16,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.fillText('Vorschlag',X,Y-22)}
-  if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,12,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}
+  if(up)for(const o of r.outdoor?[]:ops){const n=o._n||(o._n=SUN.outward(o,r));if(d[0]*n[0]+d[1]*n[1]<=.02)continue;c.save();c.strokeStyle='#ffe08a';c.shadowColor='#ffcf4a';c.shadowBlur=10;c.lineWidth=Math.max(3,.1*v.s);line(c,v,o.a,o.b);c.restore()}
+  // Sonne
+  if(s.alt>0){const g=c.createRadialGradient(sx,sy,0,sx,sy,34);g.addColorStop(0,'rgba(255,246,210,.9)');g.addColorStop(.3,'rgba(255,207,74,.55)');g.addColorStop(1,'rgba(255,207,74,0)');c.fillStyle=g;c.beginPath();c.arc(sx,sy,34,0,7);c.fill();
+    c.fillStyle='#fff3c4';c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
+  else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,7,0,7);c.fill()}
+  Object.entries(S.plants).forEach(([id,p])=>{if(p.room===r.id&&!(RS.place&&RS.place.id===id))plantDot(c,v,p,id,{r:15,label:true})});
+  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
+  if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,13,0,7);c.fill();c.restore();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(X,Y,13,0,7);c.stroke();
+    c.fillStyle='#06170d';c.beginPath();c.arc(X,Y,4,0,7);c.fill()}
   drawNorth(c,v,w-30,82);
   const hh=pad(Math.floor(RS.min/60))+':'+pad(RS.min%60);$('#tTxt').textContent=hh;
   $('#sInfo').textContent=RS.heat?'Sonnenstunden am ganzen Tag (hell = viel Sonne)':s.alt>0?`Sonne ${Math.round(s.alt)}° hoch aus ${compass(s.az)}`:'Sonne unter dem Horizont';
@@ -310,6 +470,7 @@ function openRoom(id,opt){
   $('#rT').textContent=RID[id].name;$('#heatBtn').setAttribute('aria-pressed','false');$('#verdictBox').innerHTML=opt.verdict||'';
   $('#hSeg').hidden=!RS.place;$('#placeHint').hidden=!RS.place;$('#roomFoot').hidden=!RS.place;
   if(RS.place){document.querySelectorAll('#hSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.h===RS.place.h))}
+  else{const ph=$('#placeHint');ph.textContent='Nochmal auf den Raum tippen zum Verlassen';ph.hidden=false;clearTimeout(RS.hintT);RS.hintT=setTimeout(()=>{if(!RS.place)ph.hidden=true},2600)}
   setDMode(opt.dmode||'today');showLayer('room');requestAnimationFrame(drawRoom);
 }
 function stopPlay(){if(RS.play){clearInterval(RS.play);RS.play=null;$('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>'}}
@@ -323,7 +484,11 @@ function startPlay(){stopPlay();RS.heat=false;$('#heatBtn').setAttribute('aria-p
 function sunrise(t){for(let m=0;m<1440;m+=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 360}
 function sunset(t){for(let m=1435;m>0;m-=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 1200}
 function tapRoom(e){
-  if(!RS.place||!roomV)return;if(RS.play)stopPlay();const r=$('#rcv').getBoundingClientRect();const [x,y]=roomV.inv(e.clientX-r.left,e.clientY-r.top);
+  if(!roomV)return;
+  if(!RS.place){const rc=$('#rcv').getBoundingClientRect(),sx=e.clientX-rc.left,sy=e.clientY-rc.top;let hit=null,bd=26;
+    for(const [id,p] of Object.entries(S.plants)){if(p.room!==RS.room)continue;const [X,Y]=roomV.P(p.x,p.y),dd=Math.hypot(X-sx,Y-sy);if(dd<bd){bd=dd;hit=id}}
+    if(hit){openCard(hit,null,{x:e.clientX,y:e.clientY});return}
+    stopPlay();hideLayer('room');return}if(RS.play)stopPlay();const r=$('#rcv').getBoundingClientRect();const [x,y]=roomV.inv(e.clientX-r.left,e.clientY-r.top);
   const room=RID[RS.room];if(!SUN.inPoly([x,y],room.poly)){toast('Bitte innerhalb des Raums tippen');return}
   RS.mark={x:num(x,-20,20),y:num(y,-20,20)};haptic(8);$('#hSeg').hidden=false;$('#rfMain').disabled=false;$('#placeHint').textContent='Platz gesetzt – antippen zum Verschieben';$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom();
 }
@@ -448,6 +613,7 @@ function renderCard(){
     <p class="hint">${esc(p.t)}</p>
     <div class="acts"><button class="ib acc" data-c="water">${p.last===today()?'Heute gegossen ✓':'Gegossen'}</button><button class="ib" data-c="sim">Sonne ansehen</button><button class="ib" data-c="move">Platz ändern</button><button class="ib" data-c="edit">Werte anpassen</button></div>
     <div class="danger"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
+  PIX.get(id).then(u=>{if(u&&CARD===id){const ph=$('#fFront .ph');if(ph)ph.style.backgroundImage=`url("${u}")`}});
   holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];closeCard();change('p:'+id);
     toastAct(`${bak.n} gelöscht`,'Rückgängig',()=>{S.plants[id]=bak;change('p:'+id)})});
 }
@@ -464,6 +630,15 @@ function cardSwipe(dir){const ids=Object.keys(S.plants);const i=ids.indexOf(CARD
   const f=$('#flip');f.style.transform=`translateX(${-dir*40}px)`;f.style.opacity='.4';setTimeout(()=>{CARD=ids[j];renderCard();f.classList.remove('turned');f.style.transition='none';f.style.transform=`translateX(${dir*40}px)`;
     requestAnimationFrame(()=>{f.style.transition='';f.style.transform='none';f.style.opacity=''})},160)}
 
+/* ---------- Fotos in voller Größe: nur auf diesem Handy (IndexedDB), nicht im Sync ---------- */
+const PIX=(()=>{let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('pp-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>{dbp=null;rej(r.error)}}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
+  const okBig=u=>typeof u==='string'&&u.length<4e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u);
+  return {get:async id=>{try{const u=await tx('readonly',st=>st.get(id));return okBig(u)?u:''}catch(e){return ''}},
+    set:(id,u)=>okBig(u)?tx('readwrite',st=>st.put(u,id)).catch(()=>{}):Promise.resolve(),
+    del:id=>tx('readwrite',st=>st.delete(id)).catch(()=>{})}})();
+
 /* ---------- Scannen & Anlegen ---------- */
 const SC={step:1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:null,busy:false,err:''};
 function startScan(o){
@@ -478,16 +653,20 @@ function renderScan(){
   const B=$('#scBody'),F=$('#scFoot');F.innerHTML='';F.hidden=false;
   $('#scT').textContent=SC.edit?(SC.step===6?'Werte anpassen':'Platz ändern'):'Neue Pflanze';
   if(SC.step===1){
-    B.innerHTML=stepsHTML()+`<div class="campre">${SC.img?`<img class="prev" src="${SC.img}" alt="Foto der Pflanze">`:`<div class="ico">${ICON.cam}</div>`}
-      <b>Pflanze fotografieren</b><p>Fotografiere ein Blatt oder die ganze Pflanze, gut ausgeleuchtet und möglichst formatfüllend. Das Foto geht zur Erkennung an Pl@ntNet, sonst nirgendwohin.</p>
-      <div class="seg" role="group" aria-label="Was ist zu sehen" style="width:100%;max-width:340px">${[['auto','Ganze Pflanze'],['leaf','Blatt'],['flower','Blüte']].map(([k,n])=>`<button data-organ="${k}" class="${SC.organ===k?'on':''}">${n}</button>`).join('')}</div>
-      <button class="ib" id="scPick">Foto aus der Mediathek</button><button class="ib" id="scHand">Ohne Foto, Name eingeben</button>
-      ${CFG.pnKey?'':'<p class="err">Für die Erkennung fehlt noch der Pl@ntNet-Schlüssel (Optionen). Ohne ihn kannst du den Namen von Hand eingeben.</p>'}<div class="err">${esc(SC.err)}</div></div>`;
-    F.innerHTML=SC.img?`<button class="ib" id="scRe">Neues Foto</button><button class="ib acc" id="scGo" ${CFG.pnKey?'':'disabled'}>Pflanze erkennen</button>`:`<button class="ib acc" id="scCam">Foto aufnehmen</button>`;
+    const why=!SC.img?'Erst ein Foto aufnehmen oder aus der Mediathek wählen.':!CFG.pnKey?'Für die Erkennung fehlt der Pl@ntNet-Schlüssel (Optionen). Du kannst den Namen auch von Hand eingeben.':'';
+    B.innerHTML=stepsHTML()+`<div class="scw">
+      <button class="shot${SC.img?' has':''}" id="scShot" aria-label="${SC.img?'Anderes Foto aufnehmen':'Foto aufnehmen'}">${SC.img?`<img src="${SC.img}" alt="Foto der Pflanze"><span class="chg">${ICON.cam} Neu aufnehmen</span>`:`<span class="ph0"><span class="ico">${ICON.cam}</span><b>Pflanze fotografieren</b><span>Ein Blatt oder die Blüte formatfüllend, bei gutem Licht</span></span>`}</button>
+      <div class="src2"><button class="ib" id="scCam">${ICON.cam}Kamera</button><button class="ib" id="scPick">${ICON.pic}Mediathek</button></div>
+      <label class="f">Was ist auf dem Foto?</label>
+      <div class="seg" role="group" aria-label="Was ist auf dem Foto">${[['auto','Ganze Pflanze'],['leaf','Blatt'],['flower','Blüte']].map(([k,n])=>`<button data-organ="${k}" class="${SC.organ===k?'on':''}">${n}</button>`).join('')}</div>
+      <div class="err">${esc(SC.err)}</div>
+      <button class="lnk" id="scHand">Ohne Foto: Namen selbst eingeben</button>
+      <p class="hint" style="text-align:center">Das Foto geht nur zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy.</p></div>`;
+    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Pflanze erkennen</button></div>`;
   }else if(SC.step===2){
-    if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt=""><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
+    if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt="Dein Foto"><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
     const list=(SC.res||[]).map((r,i)=>{const c=careFor(r.sci,r.gen,r.fam);return `<button class="li" data-res="${i}" style="border-left:0;border-right:0;border-top:0;background:none;text-align:left"><span class="thumb">${ICON.leaf}</span><span class="t"><b>${esc(r.common||(c?c.n:r.sci))}</b><span>${esc(r.sci)}${c?'':' · keine Pflegedaten, Standardwerte'}</span></span><span class="badge ${r.score>=.5?'b-ok':r.score>=.2?'b-mid':'b-n'}">${Math.round(r.score*100)} %</span></button>`}).join('');
-    B.innerHTML=stepsHTML()+(SC.img?`<img class="prev" src="${SC.img}" alt="" style="max-width:200px;margin-bottom:8px">`:'')
+    B.innerHTML=stepsHTML()+(SC.img?`<div class="scw"><img class="prev sm" src="${SC.img}" alt="Dein Foto"></div>`:'')
       +(SC.res?`<p class="hint">Welche ist es? Die Prozentzahl zeigt, wie sicher sich Pl@ntNet ist.</p>${list||'<div class="empty"><b>Keine Pflanze erkannt</b>Versuche ein schärferes Foto von einem einzelnen Blatt oder gib den Namen von Hand ein.</div>'}`:'')
       +`<label class="f" for="scName">Name von Hand (z. B. Monstera, Efeutute)</label><input id="scName" maxlength="60" list="careList" autocomplete="off"><datalist id="careList">${[...new Set(Object.values(CARE).map(c=>c.n))].sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="err" id="scNameErr"></div>`;
     F.innerHTML=`<button class="ib" id="scBack1">Neues Foto</button><button class="ib acc" id="scNameGo">Mit diesem Namen weiter</button>`;
@@ -517,9 +696,9 @@ function roomHint(r){const ops=SUN.lights(PLAN,r.id);if(r.outdoor)return 'drauß
 async function fileToImgs(file){
   const url=URL.createObjectURL(file);try{
     const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-    const mk=(max,q)=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
-    const sq=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,120,120);return c.toDataURL('image/jpeg',.7)};
-    return {big:mk(1280,.85),thumb:sq()};
+    const mk=(max,q)=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
+    const sq=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=240;x.imageSmoothingQuality='high';x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,240,240);let u=c.toDataURL('image/jpeg',.82);if(u.length>=60000)u=c.toDataURL('image/jpeg',.6);return u};
+    return {big:mk(1600,.88),thumb:sq()};
   }finally{URL.revokeObjectURL(url)}
 }
 async function onPhoto(file){if(!file)return;if(!/^image\//.test(file.type)&&file.type){SC.err='Das ist kein Bild.';renderScan();return}
@@ -575,6 +754,7 @@ function savePlant(){
   const p=SC.pick,a=SC.as;const id=SC.edit||uid();const old=S.plants[id]||{};
   S.plants[id]=cleanP({...old,n:p.n,sci:p.sci,gen:p.gen,fam:p.fam,l:p.l,w:p.w,t:p.t,room:SC.room,x:SC.x,y:SC.y,h:SC.h,ok:a?a.ok:old.ok,sunH:a?a.eq.sunH:old.sunH,lux:a?a.eq.lux:old.lux,
     img:SC.thumb||old.img||'',add:old.add||today(),last:old.last||today()});
+  if(SC.img)PIX.set(id,SC.img);
   change('p:'+id);SC.saved=id;
   hideLayer('room');
   if(SC.edit){hideLayer('scan');toast('Platz gespeichert');openCard(id);return}
@@ -694,9 +874,9 @@ document.addEventListener('click',e=>{
   const tp=t.closest('[data-top]');if(tp){tp.parentNode.querySelector('.lb').scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
   const c=t.closest('[data-c]');if(c){cardAct(c.dataset.c);return}
   // Scan-Schritte
-  if(t.closest('#scCam')||t.closest('#scRe')){$('#fCam').value='';$('#fCam').click();return}
+  if(t.closest('#scCam')||t.closest('#scRe')||t.closest('#scShot')){$('#fCam').value='';$('#fCam').click();return}
   if(t.closest('#scPick')){$('#fPick').value='';$('#fPick').click();return}
-  if(t.closest('#scHand')){SC.step=2;SC.res=null;SC.img=null;renderScan();setTimeout(()=>$('#scName')&&$('#scName').focus(),50);return}
+  if(t.closest('#scHand')){SC.step=2;SC.res=null;renderScan();setTimeout(()=>$('#scName')&&$('#scName').focus(),50);return}
   if(t.closest('#scGo')){identify();return}
   const og=t.closest('[data-organ]');if(og){SC.organ=og.dataset.organ;renderScan();return}
   const rs=t.closest('[data-res]');if(rs){pickFrom(SC.res[+rs.dataset.res]);return}
@@ -717,7 +897,6 @@ document.addEventListener('click',e=>{
   if(t.closest('#scCamBtn')){return}
 });
 $('#fCam').onchange=e=>onPhoto(e.target.files[0]);$('#fPick').onchange=e=>onPhoto(e.target.files[0]);
-$('#scFoot').addEventListener('click',e=>{if(e.target.closest('#scCam')){$('#fCam').value='';$('#fCam').click()}});
 $('#rfMain').onclick=()=>{if($('#rfMain').dataset.mode==='save'){savePlant()}else checkSpot()};
 $('#rfBack').onclick=()=>{hideLayer('room');SC.step=3;renderScan()};
 document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{if(!RS.place)return;RS.place.h=+b.dataset.h;SC.h=RS.place.h;document.querySelectorAll('#hSeg button').forEach(x=>x.classList.toggle('on',x===b));

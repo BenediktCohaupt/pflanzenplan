@@ -147,6 +147,21 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .steps{display:flex;gap:6px;margin:2px 0 10px}
 .steps i{flex:1;height:4px;border-radius:2px;background:#232733}.steps i.on{background:var(--acc)}
 .prev{width:100%;max-width:340px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;margin:0 auto}
+.prev.sm{max-width:420px;aspect-ratio:16/9;margin-bottom:8px}
+.scw{max-width:420px;margin:0 auto}
+.shot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#12141b;border:1.5px dashed #2f3542;color:var(--mute);padding:0;font:inherit;margin:0 0 10px}
+.shot.has{border:0}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .ph0{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;font-size:14px;line-height:1.4}
+.shot .ph0 b{color:var(--ink);font-size:17px}
+.shot .ico{width:76px;height:76px;border-radius:50%;background:var(--acct);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.shot .ico svg{width:38px;height:38px}
+.shot .chg{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:6px;background:#0b0c10d9;color:var(--ink);border-radius:20px;padding:7px 12px;font-size:13px}
+.shot .chg svg{width:16px;height:16px}
+.src2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lnk{display:block;margin:4px auto 0;min-height:44px;padding:0 10px;background:none;border:0;color:var(--acc);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+.fcol{flex:1;display:flex;flex-direction:column;gap:6px}
+.why{font-size:13px;color:var(--mute);text-align:center}
 .spin{width:22px;height:22px;border:3px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 .rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -253,7 +268,7 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
 <main id="main">
   <div class="cvw" id="flatW"><canvas id="flat" aria-label="Draufsicht der Wohnung. Tippe auf einen Raum."></canvas></div>
   <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf „Scannen“, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
-  <div class="legend"><span><i style="background:var(--acc)"></i>Pflanze</span><span><i style="background:var(--water)"></i>heute gießen</span><span><i style="background:#ff7a66"></i>Standort ungünstig</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
+  <div class="legend"><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #5fd38d"></i>Standort passt</span><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #ff7a66"></i>ungünstig</span><span><i style="background:var(--water);border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></i>heute gießen</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
 </main>
 
 <!-- Ebene: Raum mit Sonnensimulation -->
