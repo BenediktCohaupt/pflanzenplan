@@ -161,6 +161,16 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .shot .chg svg{width:16px;height:16px}
 .src2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lnk{display:block;margin:4px auto 0;min-height:44px;padding:0 10px;background:none;border:0;color:var(--acc);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+.phrow{display:flex;gap:12px;align-items:center;margin:2px 0 12px}
+.phs{width:84px;height:84px;border-radius:14px;object-fit:cover;flex:none}
+.orgs{display:flex;flex-direction:column;gap:8px}
+.org{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--btn);text-align:left;font:inherit;color:var(--ink)}
+.org .oi{width:40px;height:40px;border-radius:10px;background:#1a1e26;color:var(--mute);display:flex;align-items:center;justify-content:center;flex:none}   /* Kasten 14, Abstand 10 → 10 (Minimum 7) */
+.org .oi svg{width:22px;height:22px}
+.org .ot{flex:1;display:flex;flex-direction:column;gap:2px}.org .ot b{font-size:16px}.org .ot small{font-size:13px;color:var(--mute)}
+.org .ock{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
+.org .ock svg{width:14px;height:14px}
+.org.on{border-color:var(--acc);background:var(--acct)}.org.on .oi{color:var(--acc)}.org.on .ock{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .fcol{flex:1;display:flex;flex-direction:column;gap:6px}
 .why{font-size:13px;color:var(--mute);text-align:center}
 .spin{width:22px;height:22px;border:3px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}

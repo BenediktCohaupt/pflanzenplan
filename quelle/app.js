@@ -60,6 +60,8 @@ function holdBtn(el,label,action){
 const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   pic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
+  leafOne:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15z"/><path d="M5 19l8-8"/></svg>',
+  flower:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5C12 4 9 3 9 5.5S12 7.5 12 7.5zM12 7.5c0-3.5 3-4.5 3-2S12 7.5 12 7.5zM14.5 10c3.5 0 4.5 3 2 3s-2-3-2-3zM9.5 10c-3.5 0-4.5 3-2 3s2-3 2-3zM12 12.5V21M12 17c-2 0-3.5-1-4-2.5M12 18.5c2 0 3.5-1 4-2.5"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
 
 /* ---------- Daten bereinigen: ALLES von außen läuft hier durch ---------- */
@@ -547,7 +549,7 @@ function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const l
 function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
 function goBack(){if(closePick())return;const t=topLayer();
   if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
-  else if(t==='scan'){if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
+  else if(t==='scan'){if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
   else if(t)hideLayer(t);
 }
 function closeAllLayers(){if(!$('#flip').hidden)closeCard();[...STACK].forEach(hideLayer)}
@@ -685,28 +687,36 @@ function startScan(o){
   if(SC.step===3&&SC.room){renderScan();showLayer('scan');placeInRoom(SC.room);return}
   renderScan();showLayer('scan');
 }
-function stepsHTML(){return `<div class="steps" aria-label="Schritt ${Math.min(SC.step,4)} von 4">${[1,2,3,4].map(i=>`<i class="${i<=SC.step?'on':''}"></i>`).join('')}</div>`}
+function stepsHTML(){const k=SC.step===1?(SC.img?2:1):Math.min(SC.step+1,5);return `<div class="steps" aria-label="Schritt ${k} von 5">${[1,2,3,4,5].map(i=>`<i class="${i<=k?'on':''}"></i>`).join('')}</div>`}
 function renderScan(){
   const B=$('#scBody'),F=$('#scFoot');F.innerHTML='';F.hidden=false;
   $('#scT').textContent=SC.edit?(SC.step===6?'Werte anpassen':'Platz ändern'):'Neue Pflanze';
-  if(SC.step===1){
-    const why=!SC.img?'Erst ein Foto aufnehmen oder aus der Mediathek wählen.':!CFG.pnKey?'Für die Erkennung fehlt der Pl@ntNet-Schlüssel (Optionen). Du kannst den Namen auch von Hand eingeben.':'';
+  if(SC.step===1&&!SC.img){
+    // Schritt 1: nur das Foto
     B.innerHTML=stepsHTML()+`<div class="scw">
-      <button class="shot${SC.img?' has':''}" id="scShot" aria-label="${SC.img?'Anderes Foto aufnehmen':'Foto aufnehmen'}">${SC.img?`<img src="${SC.img}" alt="Foto der Pflanze"><span class="chg">${ICON.cam} Neu aufnehmen</span>`:`<span class="ph0"><span class="ico">${ICON.cam}</span><b>Pflanze fotografieren</b><span>Ein Blatt oder die Blüte formatfüllend, bei gutem Licht</span></span>`}</button>
+      <button class="shot" id="scShot" aria-label="Foto aufnehmen"><span class="ph0"><span class="ico">${ICON.cam}</span><b>Pflanze fotografieren</b><span>Ein Blatt oder die Blüte formatfüllend, bei gutem Licht</span></span></button>
       <div class="src2"><button class="ib" id="scCam">${ICON.cam}Kamera</button><button class="ib" id="scPick">${ICON.pic}Mediathek</button></div>
-      <label class="f">Was ist auf dem Foto?</label>
-      <div class="seg" role="group" aria-label="Was ist auf dem Foto">${[['auto','Ganze Pflanze'],['leaf','Blatt'],['flower','Blüte']].map(([k,n])=>`<button data-organ="${k}" class="${SC.organ===k?'on':''}">${n}</button>`).join('')}</div>
       <div class="err">${esc(SC.err)}</div>
-      <button class="lnk" id="scHand">Ohne Foto: Namen selbst eingeben</button>
+      <button class="lnk" id="scHand">Ohne Foto: Namen selbst eingeben</button></div>`;
+    F.hidden=true;
+  }else if(SC.step===1){
+    // Schritt 2: Was ist auf dem Foto?
+    const why=!CFG.pnKey?'Für die Erkennung fehlt der Pl@ntNet-Schlüssel (Optionen). Du kannst den Namen auch von Hand eingeben.':'';
+    const OPT=[['auto','Ganze Pflanze','Die Pflanze ist komplett oder größtenteils zu sehen',ICON.leaf],['leaf','Blatt','Ein einzelnes Blatt füllt das Bild',ICON.leafOne],['flower','Blüte','Eine Blüte ist deutlich zu sehen',ICON.flower]];
+    B.innerHTML=stepsHTML()+`<div class="scw">
+      <div class="phrow"><img class="phs" src="${SC.img}" alt="Dein Foto"><div><b>Was ist auf dem Foto?</b><p class="hint" style="margin:4px 0 0">Damit erkennt Pl@ntNet die Pflanze sicherer.</p></div></div>
+      <div class="orgs" role="radiogroup" aria-label="Was ist auf dem Foto">${OPT.map(([k,n,d,ic])=>`<button role="radio" aria-checked="${SC.organ===k}" data-organ="${k}" class="org${SC.organ===k?' on':''}"><span class="oi">${ic}</span><span class="ot"><b>${n}</b><small>${d}</small></span><span class="ock">${ICON.check}</span></button>`).join('')}</div>
+      <div class="err">${esc(SC.err)}</div>
+      <button class="lnk" id="scRe">Anderes Foto wählen</button>
       <p class="hint" style="text-align:center">Das Foto geht nur zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy.</p></div>`;
-    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Pflanze erkennen</button></div>`;
+    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Weiter: Pflanze erkennen</button>${why?'<button class="ib wide" id="scHand">Namen selbst eingeben</button>':''}</div>`;
   }else if(SC.step===2){
     if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt="Dein Foto"><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
     const list=(SC.res||[]).map((r,i)=>{const c=careFor(r.sci,r.gen,r.fam);return `<button class="li" data-res="${i}" style="border-left:0;border-right:0;border-top:0;background:none;text-align:left"><span class="thumb">${ICON.leaf}</span><span class="t"><b>${esc(r.common||(c?c.n:r.sci))}</b><span>${esc(r.sci)}${c?'':' · keine Pflegedaten, Standardwerte'}</span></span><span class="badge ${r.score>=.5?'b-ok':r.score>=.2?'b-mid':'b-n'}">${Math.round(r.score*100)} %</span></button>`}).join('');
     B.innerHTML=stepsHTML()+(SC.img?`<div class="scw"><img class="prev sm" src="${SC.img}" alt="Dein Foto"></div>`:'')
       +(SC.res?`<p class="hint">Welche ist es? Die Prozentzahl zeigt, wie sicher sich Pl@ntNet ist.</p>${list||'<div class="empty"><b>Keine Pflanze erkannt</b>Versuche ein schärferes Foto von einem einzelnen Blatt oder gib den Namen von Hand ein.</div>'}`:'')
       +`<label class="f" for="scName">Name von Hand (z. B. Monstera, Efeutute)</label><input id="scName" maxlength="60" list="careList" autocomplete="off"><datalist id="careList">${[...new Set(Object.values(CARE).map(c=>c.n))].sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="err" id="scNameErr"></div>`;
-    F.innerHTML=`<button class="ib" id="scBack1">Neues Foto</button><button class="ib acc" id="scNameGo">Mit diesem Namen weiter</button>`;
+    F.innerHTML=`<button class="ib" id="scBack1">Zurück</button><button class="ib acc" id="scNameGo">Mit diesem Namen weiter</button>`;
   }else if(SC.step===3){
     B.innerHTML=stepsHTML()+`<p class="hint">Wo steht ${esc(SC.pick?SC.pick.n:'die Pflanze')}? Wähle den Raum, danach tippst du den genauen Platz an.</p><div class="rooms">${ROOMS.map(r=>`<button data-room="${r.id}" class="${SC.room===r.id?'on':''}">${esc(r.name)}<small>${esc(roomHint(r))}</small></button>`).join('')}</div>`;
     F.hidden=true;
@@ -911,7 +921,8 @@ document.addEventListener('click',e=>{
   const tp=t.closest('[data-top]');if(tp){tp.parentNode.querySelector('.lb').scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
   const c=t.closest('[data-c]');if(c){cardAct(c.dataset.c);return}
   // Scan-Schritte
-  if(t.closest('#scCam')||t.closest('#scRe')||t.closest('#scShot')){$('#fCam').value='';$('#fCam').click();return}
+  if(t.closest('#scRe')){SC.img=null;SC.thumb=null;SC.err='';renderScan();return}
+  if(t.closest('#scCam')||t.closest('#scShot')){$('#fCam').value='';$('#fCam').click();return}
   if(t.closest('#scPick')){$('#fPick').value='';$('#fPick').click();return}
   if(t.closest('#scHand')){SC.step=2;SC.res=null;renderScan();setTimeout(()=>$('#scName')&&$('#scName').focus(),50);return}
   if(t.closest('#scGo')){identify();return}
