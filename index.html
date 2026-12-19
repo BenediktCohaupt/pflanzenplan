@@ -196,6 +196,15 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .boxes span{display:block;font-size:11px;color:var(--mute)}.boxes b{font-size:15px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.fhint{position:fixed;z-index:52;left:50%;transform:translate(-50%,6px);padding:9px 16px;border-radius:14px;background:rgba(60,64,74,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);color:#e3e6ec;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}
+.fhint.on{opacity:1;transform:translate(-50%,0)}
+.pick{position:fixed;z-index:45;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;max-height:55vh;overflow:auto}
+.pick .pt{font-size:12px;color:var(--mute);padding:6px 8px 4px}
+.pick .pi{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 6px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;color:var(--ink)}
+.pick .pi:active{background:#1c2029}
+.pick .pi span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pick .pi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .pi .thumb{border-radius:50%}        /* Kasten 16, Abstand 6 → Eintrag 10 */
 .ovx{position:fixed;z-index:52;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
 .hold{position:relative;overflow:hidden}
 .hold::after{content:"";position:absolute;inset:0;background:#ffffff30;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out;pointer-events:none}
@@ -317,6 +326,8 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
 
 <!-- Detailkarte -->
 <div class="ov" id="ov" hidden></div>
+<div class="fhint" id="fHint" aria-hidden="true">Tippen für Details</div>
+<div class="pick" id="pick" hidden role="dialog" aria-label="Pflanze wählen"></div>
 <div class="flip" id="flip" hidden><div class="in"><div class="face front" id="fFront"></div><div class="face back" id="fBack"></div></div></div>
 <button class="x ovx" id="ovx" hidden aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 
@@ -709,10 +720,11 @@ function fitCanvas(cv){const r=cv.getBoundingClientRect(),dpr=Math.min(3,deviceP
   const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return {c,w:r.width,h:r.height}}
 // Ansicht: Plan → Bildschirm. Im Hochformat um 90° gedreht (Balkon/Osten oben), damit die Wohnung größer ist.
 const ROT=()=>innerHeight>innerWidth*1.05;
-function makeView(b,w,h,padPx,rot){const bw=b[2]-b[0],bh=b[3]-b[1];
+function makeView(b,w,h,padPx,rot,top){top=top||0;h-=top;const bw=b[2]-b[0],bh=b[3]-b[1];
   const s=rot?Math.min((w-2*padPx)/bh,(h-2*padPx)/bw):Math.min((w-2*padPx)/bw,(h-2*padPx)/bh);
   let ox,oy;
   if(rot){ox=(w-bh*s)/2+b[3]*s;oy=(h-bw*s)/2+b[2]*s}else{ox=(w-bw*s)/2-b[0]*s;oy=(h-bh*s)/2+b[3]*s}
+  oy+=top;
   const P=rot?(x,y)=>[ox-y*s,oy-x*s]:(x,y)=>[ox+x*s,oy-y*s];
   const D=rot?(dx,dy)=>[-dy,-dx]:(dx,dy)=>[dx,-dy]; // Richtung Plan → Bildschirm
   const inv=rot?(sx,sy)=>[(oy-sy)/s,(ox-sx)/s]:(sx,sy)=>[(sx-ox)/s,(oy-sy)/s];
@@ -743,7 +755,7 @@ function drawNorth(c,v,x,y){const a=-PLAN.meta.north*Math.PI/180,nv=v.D(Math.sin
 const IMGC={};
 function plantImg(id,p){if(!p.img)return null;let e=IMGC[id];if(e&&e.src===p.img)return e.ok?e.im:null;
   const im=new Image();e=IMGC[id]={src:p.img,im,ok:false};im.onload=()=>{e.ok=true;requestAnimationFrame(()=>{drawFlat();if(!$('#L-room').hidden)drawRoom()})};im.src=p.img;return null}
-function plantDot(c,v,p,id,o){o=o||{};const [X,Y]=v.P(p.x,p.y),r=o.r||12;
+function plantDot(c,v,p,id,o){o=o||{};const [X,Y]=o.at||v.P(p.x,p.y),r=o.r||12;
   const ring=p.ok==='ok'?'#5fd38d':p.ok?'#ff7a66':'#9aa1ad';
   c.save();c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;c.fillStyle=ring;c.beginPath();c.arc(X,Y,r+2.5,0,7);c.fill();c.restore();
   const im=plantImg(id,p);c.save();c.beginPath();c.arc(X,Y,r,0,7);c.clip();
@@ -755,8 +767,7 @@ function plantDot(c,v,p,id,o){o=o||{};const [X,Y]=v.P(p.x,p.y),r=o.r||12;
   c.restore();
   if(isDue(p)){const bx=X+r*.78,by=Y-r*.78,br=Math.max(6,r*.45);c.fillStyle='#0b0c10';c.beginPath();c.arc(bx,by,br+2,0,7);c.fill();
     c.fillStyle='#4aa3ff';c.beginPath();c.moveTo(bx,by-br*.95);c.bezierCurveTo(bx+br*.9,by,bx+br*.75,by+br*.85,bx,by+br*.85);c.bezierCurveTo(bx-br*.75,by+br*.85,bx-br*.9,by,bx,by-br*.95);c.fill()}
-  if(o.label){c.font='500 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='top';const t=p.n.length>16?p.n.slice(0,15)+'…':p.n,tw=c.measureText(t).width;
-    c.fillStyle='#0b0c10cc';c.beginPath();c.roundRect?c.roundRect(X-tw/2-6,Y+r+5,tw+12,17,8):c.rect(X-tw/2-6,Y+r+5,tw+12,17);c.fill();c.fillStyle='#eef0f4';c.fillText(t,X,Y+r+7.5)}
+
 }
 
 /* ---------- Böden und Möbel (nach Benedikts Fotos) ---------- */
@@ -853,6 +864,37 @@ function drawFurniture(c,v,room){
 }
 
 function labelPill(c,t,x,y,fs){const w=c.measureText(t).width;c.fillStyle='rgba(11,12,16,.72)';c.beginPath();c.roundRect?c.roundRect(x-5,y-3,w+10,fs+6,(fs+6)/2):c.rect(x-5,y-3,w+10,fs+6);c.fill();c.fillStyle='#eef0f4';c.fillText(t,x,y)}
+// Pflanzen, die sich auf dem Bildschirm überlappen, werden zu einer Gruppe mit Zahl zusammengefasst
+function groupPlants(v,list,r){const g=[];
+  for(const [id,p] of list){const [X,Y]=v.P(p.x,p.y);let best=null,bd=r*2.1;for(const q of g){const d=Math.hypot(q.X-X,q.Y-Y);if(d<bd){bd=d;best=q}}
+    if(best){best.items.push([id,p]);const n=best.items.length;best.X+=(X-best.X)/n;best.Y+=(Y-best.Y)/n}else g.push({X,Y,items:[[id,p]]})}
+  // zweiter Durchgang: Gruppen, die nach dem Verschieben noch überlappen, zusammenlegen
+  for(let i=0;i<g.length;i++)for(let j=g.length-1;j>i;j--)if(Math.hypot(g[i].X-g[j].X,g[i].Y-g[j].Y)<r*2.1){g[i].items.push(...g[j].items);g.splice(j,1)}
+  return g}
+function drawPlants(c,v,list,r,opt){opt=opt||{};const g=groupPlants(v,list,r),placed=(opt.avoid||[]).slice();
+  for(const q of g){placed.push({x:q.X-r-4,y:q.Y-r-4,w:2*r+8,h:2*r+8})}
+  for(const q of g){
+    if(q.items.length===1){const [id,p]=q.items[0];plantDot(c,v,p,id,{r,at:[q.X,q.Y]})}
+    else{const n=q.items.length;q.items.slice(0,3).reverse().forEach(([id,p],k,arr)=>{const off=(arr.length-1-k)*r*.45;plantDot(c,v,p,id,{r,at:[q.X-off,q.Y]})});
+      const bx=q.X+r*.85,by=q.Y-r*.85,bad=q.items.some(([,p])=>p.ok&&p.ok!=='ok');circ(c,bx,by,9,'#0b0c10');circ(c,bx,by,7.5,bad?'#ff7a66':'#eef0f4');
+      c.fillStyle='#0b0c10';c.font='800 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),bx,by+.5)}
+    if(opt.labels){const t=q.items.length>1?`${q.items.length} Pflanzen`:(q.items[0][1].n.length>14?q.items[0][1].n.slice(0,13)+'…':q.items[0][1].n);
+      c.font='500 11px Rubik,sans-serif';const tw=c.measureText(t).width+12,th=17;
+      const cand=[[q.X-tw/2,q.Y+r+4],[q.X-tw/2,q.Y-r-4-th],[q.X+r+4,q.Y-th/2],[q.X-r-4-tw,q.Y-th/2]];
+      const hit=a=>placed.some(b=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)||a.x<2||a.y<2||a.x+a.w>opt.w-2||a.y+a.h>opt.h-2;
+      for(const [lx,ly] of cand){const a={x:lx,y:ly,w:tw,h:th};if(hit(a))continue;placed.push(a);
+        c.fillStyle='rgba(11,12,16,.78)';c.beginPath();c.roundRect?c.roundRect(a.x,a.y,a.w,a.h,8):c.rect(a.x,a.y,a.w,a.h);c.fill();c.fillStyle='#eef0f4';c.textAlign='left';c.textBaseline='middle';c.fillText(t,a.x+6,a.y+th/2+.5);break}}}
+  return g}
+function hitGroup(g,sx,sy,r){let hit=null,bd=r+10;for(const q of g||[]){const d=Math.hypot(q.X-sx,q.Y-sy);if(d<bd){bd=d;hit=q}}return hit}
+// Auswahl, wenn mehrere Pflanzen an einer Stelle stehen
+function openPick(q,x,y){const el=$('#pick');
+  el.innerHTML=`<div class="pt">${q.items.length} Pflanzen hier</div>`+q.items.map(([id,p])=>`<button class="pi" data-pick="${id}">${thumbHTML(p)}<span><b>${esc(p.n)}</b><small>${badgeHTML(p)}</small></span></button>`).join('');
+  el.hidden=false;const W=Math.min(280,innerWidth-24),H=el.offsetHeight;el.style.width=W+'px';
+  el.style.left=Math.max(12,Math.min(innerWidth-W-12,x-W/2))+'px';el.style.top=Math.max(12,Math.min(innerHeight-H-12,y+16))+'px';
+  el.onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;closePick();openCard(b.dataset.pick,b.querySelector('.thumb'))}}
+function closePick(){const el=$('#pick');if(el&&!el.hidden){el.hidden=true;return true}return false}
+document.addEventListener('pointerdown',e=>{const el=$('#pick');if(el&&!el.hidden&&!el.contains(e.target))setTimeout(closePick,0)},true);
+let flatG=null,roomG=null;
 /* ---------- Wohnung (Draufsicht gesamt) ---------- */
 let flatV=null;
 function drawFlat(){
@@ -860,23 +902,28 @@ function drawFlat(){
   const v=flatV=makeView(FLAT_B,w,h,20,ROT());drawStructure(c,v);
   c.textAlign='center';c.textBaseline='middle';
   c.textAlign='left';c.textBaseline='top';
+  const plist=Object.entries(S.plants).filter(([,p])=>p.room),occ=groupPlants(v,plist,11).map(q=>({x:q.X-11-4-(q.items.length>1?11:0),y:q.Y-11-10,w:22+8+(q.items.length>1?22:0),h:22+14}));
   for(const r of ROOMS){const L=r.lab,sp=(L?[[L[0],L[1]],[L[2],L[1]],[L[2],L[3]],[L[0],L[3]]]:r.poly).map(q=>v.P(q[0],q[1])),b=bboxOf(sp),bw=b[2]-b[0]-12;
     let fs=13;c.font=`500 ${fs}px Rubik,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px Rubik,sans-serif`}
     if(c.measureText(r.name).width>bw){ // schmaler Raum: senkrecht beschriften
       const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px Rubik,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
       c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);labelPill(c,r.name,0,0,fs);c.restore();continue}
-    // Beschriftung oben links im Raum (bei L-Form im ersten Punkt, der im Raum liegt)
-    labelPill(c,r.name,b[0]+8,b[1]+(r.outdoor?7:9),fs)}
-  Object.entries(S.plants).forEach(([id,p])=>{if(p.room)plantDot(c,v,p,id,{r:11})});
+    // Beschriftung in eine Ecke des Raums, die nicht von Pflanzen belegt ist
+    const tw=c.measureText(r.name).width+10,th=fs+6,pad=r.outdoor?7:9;
+    const cand=[[b[0]+8,b[1]+pad],[b[2]-8-tw+5,b[1]+pad],[b[0]+8,b[3]-pad-th+3],[b[2]-8-tw+5,b[3]-pad-th+3]];
+    const free=([x,y])=>!occ.some(o=>x-5<o.x+o.w&&x-5+tw>o.x&&y-3<o.y+o.h&&y-3+th>o.y);
+    const pos=cand.find(free);if(pos)labelPill(c,r.name,pos[0],pos[1],fs);else{c.globalAlpha=.55;labelPill(c,r.name,cand[0][0],cand[0][1],fs);c.globalAlpha=1}}
+  flatG=drawPlants(c,v,plist,11);
   drawNorth(c,v,w-28,30);
 }
 function tapFlat(e){
   const r=$('#flat').getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;if(!flatV)return;
-  let hit=null,bd=22;for(const [id,p] of Object.entries(S.plants)){if(!p.room)continue;const [X,Y]=flatV.P(p.x,p.y);const d=Math.hypot(X-sx,Y-sy);if(d<bd){bd=d;hit=id}}
-  if(hit){openCard(hit,null,{x:e.clientX,y:e.clientY});return}
-  const [x,y]=flatV.inv(sx,sy);const room=ROOMS.find(q=>SUN.inPoly([x,y],q.poly));
+  const q=hitGroup(flatG,sx,sy,11);
+  if(q){if(q.items.length===1)openCard(q.items[0][0],null,{x:e.clientX,y:e.clientY});else openPick(q,e.clientX,e.clientY);return}
+  const [x,y]=flatV.inv(sx,sy);const room=ROOMS.find(o=>SUN.inPoly([x,y],o.poly));
   if(room){setOrigin(e.clientX,e.clientY);openRoom(room.id,{})}
 }
+
 
 /* ---------- Raum mit Sonnensimulation ---------- */
 const RS={room:null,dmode:'today',min:720,play:null,heat:false,heatCache:{},place:null,mark:null,sugg:null,onPlace:null};
@@ -929,7 +976,7 @@ function sunPatches(x,v,r,d,z,k){
 function drawRoom(){
   const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
   const dpr=cv.width/w;
-  const v=roomV=makeView(roomBox(r),w,h,24,ROT());
+  const v=roomV=makeView(roomBox(r),w,h,18,ROT(),RS.place?96:58);
   const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=s.alt>0&&!RS.heat;
   const z=RS.place?HEIGHTS[RS.place.h].z:.05,k=.55*Math.min(1,s.alt/20+.35);
   // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
@@ -962,7 +1009,7 @@ function drawRoom(){
   if(s.alt>0){const g=c.createRadialGradient(sx,sy,0,sx,sy,34);g.addColorStop(0,'rgba(255,246,210,.9)');g.addColorStop(.3,'rgba(255,207,74,.55)');g.addColorStop(1,'rgba(255,207,74,0)');c.fillStyle=g;c.beginPath();c.arc(sx,sy,34,0,7);c.fill();
     c.fillStyle='#fff3c4';c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
   else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,7,0,7);c.fill()}
-  Object.entries(S.plants).forEach(([id,p])=>{if(p.room===r.id&&!(RS.place&&RS.place.id===id))plantDot(c,v,p,id,{r:15,label:true})});
+  roomG=drawPlants(c,v,Object.entries(S.plants).filter(([id,p])=>p.room===r.id&&!(RS.place&&RS.place.id===id)),14,{labels:true,w,h,avoid:[{x:0,y:0,w,h:RS.place?96:54},{x:0,y:h-40,w:w*.6,h:40},{x:w-64,y:54,w:64,h:56}]});
   if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
   if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,13,0,7);c.fill();c.restore();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(X,Y,13,0,7);c.stroke();
     c.fillStyle='#06170d';c.beginPath();c.arc(X,Y,4,0,7);c.fill()}
@@ -993,9 +1040,8 @@ function sunrise(t){for(let m=0;m<1440;m+=5){const d=new Date(t);d.setHours(0,m,
 function sunset(t){for(let m=1435;m>0;m-=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 1200}
 function tapRoom(e){
   if(!roomV)return;
-  if(!RS.place){const rc=$('#rcv').getBoundingClientRect(),sx=e.clientX-rc.left,sy=e.clientY-rc.top;let hit=null,bd=26;
-    for(const [id,p] of Object.entries(S.plants)){if(p.room!==RS.room)continue;const [X,Y]=roomV.P(p.x,p.y),dd=Math.hypot(X-sx,Y-sy);if(dd<bd){bd=dd;hit=id}}
-    if(hit){openCard(hit,null,{x:e.clientX,y:e.clientY});return}
+  if(!RS.place){const rc=$('#rcv').getBoundingClientRect(),sx=e.clientX-rc.left,sy=e.clientY-rc.top;const q=hitGroup(roomG,sx,sy,14);
+    if(q){if(q.items.length===1)openCard(q.items[0][0],null,{x:e.clientX,y:e.clientY});else openPick(q,e.clientX,e.clientY);return}
     stopPlay();hideLayer('room');return}if(RS.play)stopPlay();const r=$('#rcv').getBoundingClientRect();const [x,y]=roomV.inv(e.clientX-r.left,e.clientY-r.top);
   const room=RID[RS.room];if(!SUN.inPoly([x,y],room.poly)){toast('Bitte innerhalb des Raums tippen');return}
   RS.mark={x:num(x,-20,20),y:num(y,-20,20)};haptic(8);$('#hSeg').hidden=false;$('#rfMain').disabled=false;$('#placeHint').textContent='Platz gesetzt – antippen zum Verschieben';$('#rfMain').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom();
@@ -1018,7 +1064,7 @@ function showLayer(name){
 function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const lb=el.querySelector('.lb');if(lb)scrollMem[name]=lb.scrollTop;
   el.hidden=true;const i=STACK.indexOf(name);if(i>=0)STACK.splice(i,1);if(name==='room'){stopPlay();RS.place=null;RS.mark=null;RS.sugg=null}tabState()}
 function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
-function goBack(){const t=topLayer();
+function goBack(){if(closePick())return;const t=topLayer();
   if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
   else if(t==='scan'){if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
   else if(t)hideLayer(t);
@@ -1097,7 +1143,9 @@ function water(id){
 
 /* ---------- Detailkarte ---------- */
 let CARD=null,cardFrom=null;
-function cardRect(){const W=Math.min(innerWidth-32,420),H=Math.min(innerHeight-120,620);return {l:(innerWidth-W)/2,t:Math.max(60,(innerHeight-H)/2),w:W,h:H}}
+function cardRect(){const W=Math.min(innerWidth-32,420),H=Math.min(innerHeight-180,600);return {l:(innerWidth-W)/2,t:Math.max(60,(innerHeight-H-56)/2),w:W,h:H}}
+function cardHint(){const f=$('#flip'),h=$('#fHint');if(!h)return;const R=cardRect(),show=!f.hidden&&!f.classList.contains('turned')&&$('#ov').classList.contains('on');h.style.top=(R.t+R.h+14)+'px';h.classList.toggle('on',show)}
+new MutationObserver(cardHint).observe(document.getElementById('flip'),{attributes:true,attributeFilter:['class','hidden']});new MutationObserver(cardHint).observe(document.getElementById('ov'),{attributes:true,attributeFilter:['class']});
 function openCard(id,fromEl,pt){
   CARD=id;const p=S.plants[id];if(!p)return;renderCard();
   const f=$('#flip'),R=cardRect();f.classList.remove('turned');Object.assign(f.style,{left:R.l+'px',top:R.t+'px',width:R.w+'px',height:R.h+'px'});
@@ -1112,7 +1160,7 @@ function closeCard(){const f=$('#flip'),R=cardRect(),src=cardFrom;$('#ov').class
   setTimeout(()=>{f.hidden=true;$('#ov').hidden=true;f.classList.remove('turned');CARD=null},matchMedia('(prefers-reduced-motion:reduce)').matches?0:430)}
 function renderCard(){
   const id=CARD,p=S.plants[id];if(!p)return;
-  $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span><br><span class="pill">Tippen für Details</span></div>`;
+  $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span></div>`;
   const L=x=>LVL[x];
   $('#fBack').innerHTML=`<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
     <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>

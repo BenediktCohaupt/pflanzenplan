@@ -196,6 +196,15 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .boxes span{display:block;font-size:11px;color:var(--mute)}.boxes b{font-size:15px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.fhint{position:fixed;z-index:52;left:50%;transform:translate(-50%,6px);padding:9px 16px;border-radius:14px;background:rgba(60,64,74,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);color:#e3e6ec;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}
+.fhint.on{opacity:1;transform:translate(-50%,0)}
+.pick{position:fixed;z-index:45;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;max-height:55vh;overflow:auto}
+.pick .pt{font-size:12px;color:var(--mute);padding:6px 8px 4px}
+.pick .pi{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 6px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;color:var(--ink)}
+.pick .pi:active{background:#1c2029}
+.pick .pi span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pick .pi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .pi .thumb{border-radius:50%}        /* Kasten 16, Abstand 6 → Eintrag 10 */
 .ovx{position:fixed;z-index:52;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
 .hold{position:relative;overflow:hidden}
 .hold::after{content:"";position:absolute;inset:0;background:#ffffff30;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out;pointer-events:none}
@@ -317,6 +326,8 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
 
 <!-- Detailkarte -->
 <div class="ov" id="ov" hidden></div>
+<div class="fhint" id="fHint" aria-hidden="true">Tippen für Details</div>
+<div class="pick" id="pick" hidden role="dialog" aria-label="Pflanze wählen"></div>
 <div class="flip" id="flip" hidden><div class="in"><div class="face front" id="fFront"></div><div class="face back" id="fBack"></div></div></div>
 <button class="x ovx" id="ovx" hidden aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 
