@@ -1045,9 +1045,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('online',()=>{if(connected())pullState()});
 /* ---------- Höhen messen, iPhone-Höhe ---------- */
 function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
-  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',(innerHeight-$('#tabbar').getBoundingClientRect().top)+'px');
+  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');
   drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
-addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
+addEventListener('resize',fixH);
+// iOS meldet die sicheren Ränder teils erst nach dem Start, ohne resize-Ereignis
+const ro=new ResizeObserver(()=>requestAnimationFrame(fixH));['#hdr','#flatW','#rcvW'].forEach(q=>ro.observe($(q)));
+addEventListener('orientationchange',()=>setTimeout(fixH,300));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
 
 /* ---------- Updates ---------- */
