@@ -1,7 +1,7 @@
 // Offline-Start: App-Dateien zuerst aus dem Netz, ohne Verbindung aus dem Cache.
 // Alle Apps unter benediktcohaupt.github.io teilen sich den Speicher: nur eigene Caches (pp-app-) löschen.
 // Bei JEDER Änderung die Version hochzählen, sonst sehen Geräte die alte App.
-const APP = 'pp-app-v7';
+const APP = 'pp-app-v8';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon-192.png?v=1', 'icon-180.png?v=1'])).catch(() => {}));

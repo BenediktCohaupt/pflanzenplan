@@ -96,6 +96,17 @@ const SUN=(()=>{
     }
     return {sunH:sunMin/60, lux:steps?luxSum/steps:0, dayH:steps*10/60, hits};
   }
-  return {pos,dir,lights,direct,day,skyFactor,inPoly,centroid,outward,obst,rad};
+  // Sonnenrichtungen eines Monats (3 Tage im 10-Minuten-Takt), einmal berechnet für alle Felder eines Raums
+  function monthDirs(plan,year,month){
+    const m=plan.meta,dirs=[],days=[5,15,25];
+    for(const dd of days)for(let mi=0;mi<1440;mi+=10){const s=pos(new Date(Date.UTC(year,month,dd,0,mi)),m.lat,m.lon);if(s.alt>0)dirs.push(dir(s,m.north))}
+    return {dirs,h:10/60/days.length};
+  }
+  // Mittlere Stunden direkter Sonne pro Tag an einem Punkt (klarer Himmel)
+  function monthSun(plan,room,ops,pt,md){
+    let f=0;for(const d of md.dirs){const h=direct(pt,d,ops,room,plan.obstacles);if(h)f+=h.f}
+    return f*md.h;
+  }
+  return {pos,dir,lights,direct,day,monthDirs,monthSun,skyFactor,inPoly,centroid,outward,obst,rad};
 })();
 if(typeof module!=='undefined') module.exports=SUN;
