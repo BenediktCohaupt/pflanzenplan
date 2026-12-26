@@ -6,7 +6,7 @@ Unsere Wohnung von oben mit allen Pflanzen: Pflanzen per Foto erkennen, am richt
 
 ## Funktionen
 - **Wohnung:** Draufsicht aus dem magicplan-Scan (Wände, Fenster, Türen, Balkon). Antippen eines Raums öffnet ihn.
-- **Sonnensimulation pro Raum:** Die Sonne läuft für heute, den 21. Juni oder den 21. Dezember durch die Fenster; Lichtflecken am Boden, Sonnenstunden-Karte, Verschattung durch den Balkon darüber und den Sichtschutz.
+- **Lichtverteilung pro Raum:** Karte der mittleren Sonnenstunden pro Tag, Monat für Monat durchklickbar (bei klarem Himmel, mit Verschattung durch den Balkon darüber und den Sichtschutz). Der Sonnenlauf eines Tages lässt sich zur Veranschaulichung einblenden.
 - **Scannen:** Foto → Erkennung mit Pl@ntNet → Raum und Platz antippen → Standort-Prüfung (zu dunkel / passt / zu viel Sonne) mit Vorschlag für einen besseren Platz → Gießplan.
 - **Gießplan:** fällige Pflanzen abhaken, Gießabstand je nach Pflanze, Jahreszeit und Licht.
 - **Gieß-Mitteilungen (ab Werk ausgeschaltet):** einmal am Tag, frühestens zur eingestellten Uhrzeit, gesendet vom GitHub-Zeitplan im privaten Repo `pflanzenplan-daten`. GitHub startet den Zeitplan oft ein bis zweieinhalb Stunden später.

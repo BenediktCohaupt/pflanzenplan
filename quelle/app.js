@@ -457,28 +457,32 @@ function tapFlat(e){
 
 
 /* ---------- Raum mit Sonnensimulation ---------- */
-const RS={room:null,dmode:'today',min:720,play:null,heat:false,heatCache:{},place:null,mark:null,sugg:null,onPlace:null};
-function simDate(){const n=new Date(),y=n.getFullYear();const d=RS.dmode==='summer'?new Date(y,5,21):RS.dmode==='winter'?new Date(y,11,21):new Date(y,n.getMonth(),n.getDate());
-  d.setHours(0,RS.min,0,0);return d}
+// Im Vordergrund steht die Lichtverteilung eines Monats (heatImage). Der Sonnenlauf (RS.sun) liegt nur auf Wunsch dezent darüber.
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const RS={room:null,month:new Date().getMonth(),min:720,play:null,sun:false,heatCache:{},place:null,mark:null,sugg:null,onPlace:null};
+function simDate(){return new Date(new Date().getFullYear(),RS.month,15,0,RS.min)} // Monatsmitte steht für den Monat
 function roomBox(r){const b=bboxOf(r.poly);const m=r.outdoor?.5:1.1;return [b[0]-m,b[1]-m,b[2]+m,b[3]+m]}
 let roomV=null;
 const OFF={};function offCanvas(k,w,h){let o=OFF[k];if(!o){o=OFF[k]=document.createElement('canvas')}if(o.width!==w||o.height!==h){o.width=w;o.height=h}const x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);return {o,x}}
 // Plan-Raster (i = x, j = y) → Bildschirm als affine Abbildung, damit ein kleines Bild weich hochskaliert werden kann
 function gridTransform(c,v,x0,y0,cell){const P0=v.P(x0,y0),PX=v.P(x0+cell,y0),PY=v.P(x0,y0+cell);c.transform(PX[0]-P0[0],PX[1]-P0[1],PY[0]-P0[0],PY[1]-P0[1],P0[0],P0[1])}
-// Wärmekarte: Sonnenstunden je 20-cm-Feld, als kleines Bild berechnet und weich gezeichnet
-function heatImage(r,z,day){
+// Lichtverteilung: mittlere Sonnenstunden je 20-cm-Feld, als kleines Bild berechnet und weich gezeichnet.
+// Feste Skala über alle Monate, damit man sie vergleichen kann; die Legende (#sLeg) nutzt dieselben Farben.
+const RAMP=[[0,[16,20,40,.62]],[.5,[74,46,48,.62]],[1.5,[158,84,34,.68]],[3,[232,142,38,.76]],[4.5,[255,200,72,.84]],[6,[255,240,178,.9]]];
+$('#sLeg').style.background=`linear-gradient(90deg,${RAMP.map(([h,c])=>`rgb(${c.slice(0,3)}) ${h/6*100}%`).join(',')})`;
+function heatImage(r,z,month){
+  const ops=SUN.lights(PLAN,r.id),md=SUN.monthDirs(PLAN,new Date().getFullYear(),month);let max=0;
   const b=bboxOf(r.poly),cell=.2,nx=Math.ceil((b[2]-b[0])/cell)+2,ny=Math.ceil((b[3]-b[1])/cell)+2,x0=b[0]-cell,y0=b[1]-cell;
   const val=new Float32Array(nx*ny).fill(-1);
-  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const pt=[x0+(i+.5)*cell,y0+(j+.5)*cell,z];if(!SUN.inPoly(pt,r.poly))continue;val[j*nx+i]=SUN.day(PLAN,r.id,pt,day).sunH}
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const pt=[x0+(i+.5)*cell,y0+(j+.5)*cell,z];if(!SUN.inPoly(pt,r.poly))continue;max=Math.max(max,val[j*nx+i]=SUN.monthSun(PLAN,r,ops,pt,md))}
   // Felder außerhalb mit dem nächsten Nachbarn füllen, damit der Rand beim Hochskalieren nicht dunkel ausfranst
   for(let it=0;it<3;it++){const cp=val.slice();for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){if(cp[j*nx+i]>=0)continue;let s=0,n=0;
     for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,bb=j+dj;if(a<0||bb<0||a>=nx||bb>=ny)continue;const q=cp[bb*nx+a];if(q>=0){s+=q;n++}}if(n)val[j*nx+i]=s/n}}
   const {o,x}=offCanvas('heat'+r.id+z,nx,ny),id=x.createImageData(nx,ny);
-  const ramp=[[0,[40,70,140,.30]],[1,[70,110,170,.42]],[2.5,[230,150,60,.55]],[4.5,[255,200,70,.72]],[7,[255,240,170,.85]]];
-  for(let k=0;k<nx*ny;k++){const h=Math.max(0,val[k]);let A=ramp[0],B=ramp[ramp.length-1];for(let q=0;q<ramp.length-1;q++)if(h>=ramp[q][0]&&h<=ramp[q+1][0]){A=ramp[q];B=ramp[q+1];break}
+  for(let k=0;k<nx*ny;k++){const h=Math.max(0,val[k]);let A=RAMP[0],B=RAMP[RAMP.length-1];for(let q=0;q<RAMP.length-1;q++)if(h>=RAMP[q][0]&&h<=RAMP[q+1][0]){A=RAMP[q];B=RAMP[q+1];break}
     const t=h>=B[0]?1:(h-A[0])/(B[0]-A[0]||1),m=(u,w)=>u+(w-u)*t,ix=k*4;id.data[ix]=m(A[1][0],B[1][0]);id.data[ix+1]=m(A[1][1],B[1][1]);id.data[ix+2]=m(A[1][2],B[1][2]);id.data[ix+3]=255*m(A[1][3],B[1][3])}
   x.putImageData(id,0,0);const im=document.createElement('canvas');im.width=nx;im.height=ny;im.getContext('2d').drawImage(o,0,0);
-  return {im,x0,y0,cell}}
+  return {im,x0,y0,cell,max}}
 // Sonnenflecken exakt: jedes Fenster wird entlang der Sonnenrichtung auf die gewählte Höhe projiziert.
 // Das Fenster wird in kleine Streifen geteilt, damit der Balkon darüber und der Sichtschutz Schatten werfen.
 function sunPatches(x,v,r,d,z,k){
@@ -508,7 +512,7 @@ function drawRoom(){
   const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
   const dpr=cv.width/w;
   const v=roomV=makeView(roomBox(r),w,h-(RS.place?36:0),16,ROT(),52);
-  const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=s.alt>0&&!RS.heat;
+  const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=RS.sun&&s.alt>0;
   const z=RS.place?HEIGHTS[RS.place.h].z:.05,k=.55*Math.min(1,s.alt/20+.35);
   // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
   const sd=v.D(d[0],d[1]),L=Math.hypot(sd[0],sd[1])||1,ux=sd[0]/L,uy=sd[1]/L,cx=w/2,cy=h/2,m=20;
@@ -518,16 +522,13 @@ function drawRoom(){
   // Haus: Böden und Möbel wie in echt; Nachbarräume stark, der Raum selbst leicht abgedunkelt (Schatten)
   const {o:base,x:bx}=offCanvas('base',cv.width,cv.height);bx.setTransform(dpr,0,0,dpr,0,0);drawFloors(bx,v);drawFurniture(bx,v);
   c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0);c.restore();
-  for(const q of ROOMS){polyPath(c,v,q.poly);c.fillStyle=q.id===r.id?`rgba(6,8,18,${RS.heat?.55:up?.45:.62})`:'rgba(11,12,16,.5)';c.fill()}
-  if(RS.heat){const key=r.id+RS.dmode+z;let hm=RS.heatCache[key];
-    if(!hm){hm=RS.heatCache[key]=heatImage(r,z,new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())))}
-    c.save();polyPath(c,v,r.poly);c.clip();gridTransform(c,v,hm.x0,hm.y0,hm.cell);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(hm.im,0,0);c.restore()}
-  else if(up){const {o:mk,x}=offCanvas('sun',cv.width,cv.height);x.setTransform(dpr,0,0,dpr,0,0);
-    x.save();polyPath(x,v,r.poly);x.clip();sunPatches(x,v,r,d,z,Math.min(1,.55+k));x.restore();
-    // Maske mit dem unverdunkelten Boden füllen und warm tönen: so sieht man den sonnigen Boden
-    x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-in';x.drawImage(base,0,0);
-    x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(255,200,95,${.16+.2*k})`;x.fillRect(0,0,mk.width,mk.height);x.globalCompositeOperation='source-over';
-    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(mk,0,0);c.restore()}
+  for(const q of ROOMS){polyPath(c,v,q.poly);c.fillStyle=q.id===r.id?'rgba(6,8,18,.45)':'rgba(11,12,16,.5)';c.fill()}
+  const key=r.id+RS.month+z,hm=RS.heatCache[key]||(RS.heatCache[key]=heatImage(r,z,RS.month));
+  c.save();polyPath(c,v,r.poly);c.clip();gridTransform(c,v,hm.x0,hm.y0,hm.cell);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(hm.im,0,0);c.restore();
+  // Sonnenlauf: nur ein heller Schleier dort, wo die Sonne gerade hinfällt
+  if(up){const {o:mk,x}=offCanvas('sun',cv.width,cv.height);x.setTransform(dpr,0,0,dpr,0,0);
+    x.save();polyPath(x,v,r.poly);x.clip();sunPatches(x,v,r,d,z,1);x.restore();
+    c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=.3;c.drawImage(mk,0,0);c.restore()}
   // Wände, Türen, Fenster; Nachbarräume gedämpft
   drawStructure(c,v,{room:r.id,noFill:true});
   // Fokus: der Rest der Wohnung blendet mit Abstand zum Raum fast ganz aus
@@ -536,42 +537,36 @@ function drawRoom(){
     for(let i=24;i>=1;i--){polyPath(fx,v,r.poly);fx.lineWidth=wall*2+i*i*.15;fx.strokeStyle='rgba(0,0,0,.075)';fx.stroke()}
     polyPath(fx,v,r.poly);fx.lineWidth=wall*2;fx.strokeStyle='#000';fx.stroke();fx.fillStyle='#000';fx.fill();fx.globalCompositeOperation='source-over';
     c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(fo,0,0);c.restore()}
-  if(up){const g=c.createLinearGradient(sx,sy,sx-ux*Math.max(w,h)*1.2,sy-uy*Math.max(w,h)*1.2);g.addColorStop(0,`rgba(255,207,74,${.06+.08*k})`);g.addColorStop(1,'rgba(255,207,74,0)');c.fillStyle=g;c.fillRect(0,0,w,h);
-    const far=60;for(const o of r.outdoor?[]:ops){const n=o._n||(o._n=SUN.outward(o,r));if(d[0]*n[0]+d[1]*n[1]<=.02)continue;
-      const A=v.P(o.a[0],o.a[1]),B=v.P(o.b[0],o.b[1]),A2=v.P(o.a[0]+d[0]/Math.hypot(d[0],d[1])*far,o.a[1]+d[1]/Math.hypot(d[0],d[1])*far),B2=v.P(o.b[0]+d[0]/Math.hypot(d[0],d[1])*far,o.b[1]+d[1]/Math.hypot(d[0],d[1])*far);
-      const gb=c.createLinearGradient((A[0]+B[0])/2,(A[1]+B[1])/2,sx,sy);gb.addColorStop(0,`rgba(255,214,110,${.22+.2*k})`);gb.addColorStop(1,'rgba(255,214,110,.04)');
-      c.fillStyle=gb;c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(B2[0],B2[1]);c.lineTo(A2[0],A2[1]);c.closePath();c.fill()}}
-  if(up)for(const o of r.outdoor?[]:ops){const n=o._n||(o._n=SUN.outward(o,r));if(d[0]*n[0]+d[1]*n[1]<=.02)continue;c.save();c.strokeStyle='#ffe08a';c.shadowColor='#ffcf4a';c.shadowBlur=10;c.lineWidth=Math.max(3,.1*v.s);line(c,v,o.a,o.b);c.restore()}
-  // Sonne
-  if(s.alt>0){const g=c.createRadialGradient(sx,sy,0,sx,sy,34);g.addColorStop(0,'rgba(255,246,210,.9)');g.addColorStop(.3,'rgba(255,207,74,.55)');g.addColorStop(1,'rgba(255,207,74,0)');c.fillStyle=g;c.beginPath();c.arc(sx,sy,34,0,7);c.fill();
-    c.fillStyle='#fff3c4';c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
-  else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,7,0,7);c.fill()}
+  // Kleine Sonne am Rand zeigt, woher das Licht kommt
+  if(up){const y=Math.hypot(sx-w+30,sy-82)<38?122:sy;circ(c,sx,y,11,'rgba(255,207,74,.22)');circ(c,sx,y,5,'#ffe9a8')} // nicht auf den Kompass
   roomG=drawPlants(c,v,Object.entries(S.plants).filter(([id,p])=>p.room===r.id&&!(RS.place&&RS.place.id===id)),14,{labels:true,w,h,avoid:[{x:0,y:0,w,h:56},{x:w*.15,y:h-40,w:w*.7,h:40},{x:w-64,y:54,w:64,h:56}]});
   if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px system-ui,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
   if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,13,0,7);c.fill();c.restore();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(X,Y,13,0,7);c.stroke();
     c.fillStyle='#06170d';c.beginPath();c.arc(X,Y,4,0,7);c.fill()}
   drawNorth(c,v,w-30,82);
-  const hh=pad(Math.floor(RS.min/60))+':'+pad(RS.min%60);$('#tTxt').textContent=hh;
-  $('#sInfo').textContent=RS.heat?'Sonnenstunden am ganzen Tag (hell = viel Sonne)':s.alt>0?`Sonne ${Math.round(s.alt)}° hoch aus ${compass(s.az)}`:'Sonne unter dem Horizont';
+  $('#tTxt').textContent=pad(Math.floor(RS.min/60))+':'+pad(RS.min%60);
+  const none=hm.max<.05;$('#sLegW').hidden=none;$('#sNone').hidden=!none;
+  if(none)$('#sNone').textContent=r.outdoor||ops.length?`Im ${MONTHS[RS.month]} keine direkte Sonne`:'Ohne Fenster, keine direkte Sonne';
 }
 function compass(az){return ['Norden','Nordosten','Osten','Südosten','Süden','Südwesten','Westen','Nordwesten'][Math.round(az/45)%8]}
-function setDMode(m){RS.dmode=m;document.querySelectorAll('#dSeg button').forEach(b=>b.classList.toggle('on',b.dataset.d===m));drawRoom()}
+function setMonth(m){RS.month=(m+12)%12;$('#mName').textContent=MONTHS[RS.month];$('#mNow').hidden=RS.month!==new Date().getMonth();setSunRange();drawRoom()}
+// Regler nur von Sonnenauf- bis Sonnenuntergang des Monats
+function setSunRange(){const t=simDate(),a=sunrise(t),b=sunset(t),e=$('#tRange');e.min=a;e.max=b;RS.min=Math.min(b,Math.max(a,RS.min));e.value=RS.min}
+function showSun(on){stopPlay();RS.sun=on;$('#sunOpen').hidden=on;$('#sunRow').hidden=!on}
 function openRoom(id,opt){
-  RS.room=id;RS.heat=false;RS.sugg=opt.sugg||null;RS.place=opt.place||null;RS.mark=opt.mark||null;RS.onPlace=opt.onPlace||null;
-  const n=new Date();RS.min=opt.place?720:Math.min(1320,Math.max(240,n.getHours()*60+n.getMinutes()));$('#tRange').value=RS.min;
-  $('#rT').textContent=RID[id].name;$('#heatBtn').setAttribute('aria-pressed','false');$('#verdictBox').innerHTML=opt.verdict||'';
+  RS.room=id;showSun(false);RS.sugg=opt.sugg||null;RS.place=opt.place||null;RS.mark=opt.mark||null;RS.onPlace=opt.onPlace||null;
+  RS.min=720;
+  $('#rT').textContent=RID[id].name;$('#verdictBox').innerHTML=opt.verdict||'';
   $('#hSeg').hidden=!RS.place;$('#placeHint').hidden=!RS.place;$('#roomFoot').hidden=!RS.place;
   if(RS.place){document.querySelectorAll('#hSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.h===RS.place.h))}
   else{const ph=$('#placeHint');ph.textContent='Nochmal auf den Raum tippen zum Verlassen';ph.hidden=false;clearTimeout(RS.hintT);RS.hintT=setTimeout(()=>{if(!RS.place)ph.hidden=true},2600)}
-  setDMode(opt.dmode||'today');showLayer('room');requestAnimationFrame(drawRoom);
+  setMonth(new Date().getMonth());showLayer('room');requestAnimationFrame(drawRoom);
 }
-function stopPlay(){if(RS.play){clearInterval(RS.play);RS.play=null;$('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>'}}
-function startPlay(){stopPlay();RS.heat=false;$('#heatBtn').setAttribute('aria-pressed','false');
-  const t=simDate();
-  // Start bei Sonnenaufgang
-  const sr=sunrise(t);RS.min=Math.max(240,sr-10);
-  $('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
-  RS.play=setInterval(()=>{RS.min+=10;if(RS.min>1320||RS.min>sunset(t)+10){stopPlay();return}$('#tRange').value=RS.min;drawRoom()},90);
+function stopPlay(){if(RS.play){clearInterval(RS.play);RS.play=null;$('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('#play').setAttribute('aria-label','Sonnenlauf abspielen')}}
+function startPlay(){showSun(true);
+  const e=$('#tRange');if(RS.min>=+e.max-10)RS.min=+e.min; // am Ende von vorn, sonst weiter ab der gewählten Uhrzeit
+  $('#play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';$('#play').setAttribute('aria-label','Pause');
+  RS.play=setInterval(()=>{RS.min=Math.min(+e.max,RS.min+10);e.value=RS.min;drawRoom();if(RS.min>=+e.max)stopPlay()},90);
 }
 function sunrise(t){for(let m=0;m<1440;m+=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 360}
 function sunset(t){for(let m=1435;m>0;m-=5){const d=new Date(t);d.setHours(0,m,0,0);if(SUN.pos(d,PLAN.meta.lat,PLAN.meta.lon).alt>0)return m}return 1200}
@@ -838,7 +833,7 @@ function pickName(){const v=$('#scName').value.trim().slice(0,60);if(!v){$('#scN
   const c=hit?hit[1]:CARE_DEF;SC.pick={n:cap(v),sci:hit&&hit[0].includes(' ')?cap(hit[0]):'',gen:hit?cap(hit[0].split(' ')[0]):'',fam:'',l:[...c.l],w:[...c.w],t:c.t};
   if(!hit)toast('Keine Pflegedaten gefunden – Standardwerte, später anpassbar');SC.step=3;renderScan()}
 function placeInRoom(id){SC.room=id;
-  openRoom(id,{place:{h:SC.h,id:SC.edit},mark:SC.x!=null&&SC.room===id&&S.plants[SC.edit]&&S.plants[SC.edit].room===id?{x:SC.x,y:SC.y}:null,dmode:'today'});
+  openRoom(id,{place:{h:SC.h,id:SC.edit},mark:SC.x!=null&&SC.room===id&&S.plants[SC.edit]&&S.plants[SC.edit].room===id?{x:SC.x,y:SC.y}:null});
   $('#rfMain').disabled=!RS.mark;$('#placeHint').textContent=RS.mark?'Aktueller Platz – antippen zum Verschieben':'Tippe auf den Platz der Pflanze';
   $('#rfMain').hidden=false;$('#roomFoot').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';
 }
@@ -852,12 +847,12 @@ async function checkSpot(){
   $('#verdictBox').innerHTML=verdictHTML(SC.as,p,true,SC.sugg);
   btn.disabled=false;btn.textContent=SC.as.ok==='ok'?'Speichern':'Trotzdem hier';btn.dataset.mode='save';
   btn.classList.toggle('acc',SC.as.ok==='ok');btn.hidden=!!(SC.sugg&&SC.as.ok!=='ok');$('#roomFoot').hidden=btn.hidden;const sb=$('#vSugg');if(sb)sb.classList.add('acc');
-  if(!RM())startPlay();else drawRoom();
+  drawRoom();
 }
 function verdictHTML(a,p,withSugg,sugg){
   const f=x=>x.toFixed(1).replace('.',','),ok=a.ok==='ok';
   let h=`<div class="verdict ${ok?'ok':'bad'}"><div class="vh"><span class="vi">${ok?ICON.check:'!'}</span><h3>${ok?'Guter Platz':a.ok==='dunkel'?'Zu dunkel':'Zu viel Sonne'}</h3>
-    <span class="vsun" title="Stunden direkte Sonne">☀ ${f(a.eq.sunH)} h</span></div>
+    <span class="vsun" title="Stunden direkte Sonne">☀ ${f(a.eq.sunH)} h im März</span></div>
     <div class="vs">${esc(verdictText(a,p))}${a.winterLow&&ok?' Im Winter wird es knapp, dann näher ans Fenster rücken.':''}</div>
     <details class="vd"><summary>Sonne im Jahresverlauf ›</summary><div>März ${f(a.eq.sunH)} h · Juni ${f(a.su.sunH)} h · Dez. ${f(a.wi.sunH)} h direkte Sonne, im März Ø ${Math.round(a.eq.lux/100)*100} Lux</div></details>`;
   if(withSugg&&!ok){h+=sugg?`<div class="vsug">Besser: <b>${esc(RID[sugg.room].name)}</b>, dort ${esc(LVL[sugg.a.lv])}${sugg.room===RS.room?' (grüner Kreis)':''}</div><div class="vacts"><button class="ib" id="vKeep">Hier lassen</button><button class="ib" id="vSugg">Vorschlag nehmen</button></div><button class="lnk" id="vOther">Anderen Raum wählen</button>`:'<div class="vsug">Einen besseren Platz habe ich nicht gefunden. Eine Pflanzenlampe könnte helfen.</div>'}
@@ -1023,7 +1018,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#vKeep')){if(SC.as)savePlant();return}
   if(t.closest('#vSugg')){const s=SC.sugg;if(!s)return;SC.room=s.room;SC.x=s.x;SC.y=s.y;SC.as=s.a;RS.mark={x:s.x,y:s.y};
     if(RS.room!==s.room){openRoom(s.room,{place:{h:SC.h,id:SC.edit},mark:{x:s.x,y:s.y}})}RS.sugg=null;
-    $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').hidden=false;$('#roomFoot').hidden=false;$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();if(!RM())startPlay();return}
+    $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').hidden=false;$('#roomFoot').hidden=false;$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();return}
   if(t.closest('#scCamBtn')){return}
 });
 $('#fCam').onchange=e=>onPhoto(e.target.files[0]);$('#fPick').onchange=e=>onPhoto(e.target.files[0]);
@@ -1031,10 +1026,11 @@ $('#rfMain').onclick=()=>{if($('#rfMain').dataset.mode==='save'){savePlant()}els
 $('#rfBack').onclick=()=>{hideLayer('room');SC.step=3;renderScan()};
 document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{if(!RS.place)return;RS.place.h=+b.dataset.h;SC.h=RS.place.h;document.querySelectorAll('#hSeg button').forEach(x=>x.classList.toggle('on',x===b));
   $('#rfMain').hidden=false;$('#roomFoot').hidden=false;$('#rfMain').textContent='Standort prüfen';$('#rfMain').dataset.mode='check';$('#rfMain').classList.add('acc');$('#verdictBox').innerHTML='';drawRoom()});
-document.querySelectorAll('#dSeg button').forEach(b=>b.onclick=()=>{stopPlay();setDMode(b.dataset.d)});
+$('#mPrev').onclick=()=>{stopPlay();setMonth(RS.month-1)};$('#mNext').onclick=()=>{stopPlay();setMonth(RS.month+1)};
 $('#tRange').oninput=e=>{stopPlay();RS.min=+e.target.value;drawRoom()};
 $('#play').onclick=()=>{if(RS.play)stopPlay();else startPlay()};
-$('#heatBtn').onclick=()=>{stopPlay();RS.heat=!RS.heat;$('#heatBtn').setAttribute('aria-pressed',String(RS.heat));if(RS.heat){$('#sInfo').textContent='Rechne Sonnenstunden …';setTimeout(drawRoom,30)}else drawRoom()};
+$('#sunOpen').onclick=()=>{if(RM()){showSun(true);drawRoom()}else{RS.min=+$('#tRange').min;startPlay()}};
+$('#sunHide').onclick=()=>{showSun(false);drawRoom()};
 $('#flip').addEventListener('click',e=>{if(e.target.closest('button'))return;if(!$('#flip').classList.contains('turned'))$('#flip').classList.add('turned')});
 $('#flip').addEventListener('pointerdown',e=>{swX=e.clientX});
 $('#flip').addEventListener('pointerup',e=>{if(swX==null)return;const dx=e.clientX-swX;swX=null;if(Math.abs(dx)>60)cardSwipe(dx<0?1:-1)});

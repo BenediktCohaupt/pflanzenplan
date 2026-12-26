@@ -126,18 +126,25 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .seg button{flex:1;min-height:44px;border-radius:11px;border:1px solid transparent;background:none;font-size:14px;font-weight:500;padding:0 2px;white-space:nowrap}
 .seg button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
 .seg button.on::before{content:"✓ "}
-.trow{display:flex;align-items:center;gap:10px;margin-top:4px}
-.trow input[type=range]{flex:1;padding:0;border:0;background:none;height:44px;accent-color:var(--sun)}
-.trow .tm{font-weight:700;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.trow{display:flex;align-items:center;gap:6px;margin-top:4px}
+.mrow{display:flex;align-items:center;gap:8px}.mrow .ib{width:56px}
+.simbar .seg+.mrow{margin-top:6px}
+.mn{flex:1;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mn b{font-size:18px;line-height:22px}.mn small{font-size:12px;line-height:15px;color:var(--mute)}
+.sunopen,.tq{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border:0;background:none;color:var(--mute);font-size:14px}
+.sunopen{margin-top:4px;margin-bottom:0;padding:0 16px}.tq{width:44px;flex:none;padding:0}
+.sunopen svg,.tq svg{width:16px;height:16px}
+.trow input[type=range]{flex:1;padding:0;margin:0;border:0;background:none;height:44px;accent-color:var(--mute)}
+.trow .tm{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
 .rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:6px;margin:0;font-size:22px;line-height:28px;letter-spacing:-.02em;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 .rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
 .rinfo{position:absolute;left:max(12px,env(safe-area-inset-left));top:34px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
+.lg{display:inline-flex;align-items:center;gap:5px;margin-left:6px}.lg i{width:72px;height:8px;border-radius:4px}
 .rhint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:13px;background:#1c1c22e6;color:var(--ink);border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
 .vacts{display:flex;gap:8px;margin-top:8px}.vacts .ib{flex:1}
 #L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
 #roomFoot{flex:none}
 .verdict .kv{font-size:13px;margin:6px 0 0}.verdict .hint{font-size:13px}
-#heatBtn[aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#2a2412}
 .simbar .seg+.seg{margin-top:6px}
 .verdict{border-radius:var(--r2);border:1px solid transparent;background:var(--s2);padding:10px 12px;margin-top:6px}
 .verdict h3{margin:0;font-size:16px;flex:1}
@@ -306,22 +313,23 @@ details .ib,details input,details select,details textarea{border-radius:10px} /*
 
 <main id="main">
   <div class="cvw" id="flatW"><canvas id="flat" aria-label="Draufsicht der Wohnung. Tippe auf einen Raum."></canvas></div>
-  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf den grünen Knopf, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
+  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf den grünen Knopf, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Lichtverteilung dort zu sehen.</div>
   <div class="legend"><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #5fd38d"></i>Standort passt</span><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #ff7a66"></i>ungünstig</span><span><i style="background:var(--water);border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></i>heute gießen</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
 </main>
 
 <!-- Ebene: Raum mit Sonnensimulation -->
 <section class="layer" id="L-room" hidden aria-labelledby="rT">
-  <div class="rcv" id="rcvW"><canvas id="rcv" aria-label="Draufsicht des Raums mit Sonnenlicht"></canvas>
+  <div class="rcv" id="rcvW"><canvas id="rcv" aria-label="Lichtverteilung im Raum von oben"></canvas>
     <h2 class="rtitle" id="rT">Raum</h2>
     <button class="x rx" data-back aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="rinfo" id="sInfo"></div>
+    <div class="rinfo" id="sInfo"><span id="sLegW">Sonne pro Tag <span class="lg">0 h<i id="sLeg"></i>6 h+</span></span><span id="sNone" hidden></span></div>
     <div class="rhint" id="placeHint" hidden></div>
   </div>
   <div class="simbar">
     <div class="seg" id="hSeg" role="group" aria-label="Höhe" hidden><button data-h="0">Boden</button><button data-h="1">Fensterbank</button><button data-h="2">Regal</button></div>
-    <div class="seg" id="dSeg" role="group" aria-label="Tag"><button data-d="today">Heute</button><button data-d="summer">21. Juni</button><button data-d="winter">21. Dez.</button></div>
-    <div class="trow"><button class="ib" id="play" aria-label="Sonnenlauf abspielen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button><input type="range" id="tRange" min="240" max="1320" step="5" aria-label="Uhrzeit"><span class="tm" id="tTxt">12:00</span><button class="ib" id="heatBtn" aria-pressed="false" aria-label="Sonnenstunden-Karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button></div>
+    <div class="mrow" role="group" aria-label="Monat"><button class="ib" id="mPrev" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><div class="mn" aria-live="polite"><b id="mName"></b><small id="mNow">aktueller Monat</small></div><button class="ib" id="mNext" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <button class="sunopen" id="sunOpen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Sonnenlauf zeigen</button>
+    <div class="trow" id="sunRow" hidden><button class="tq" id="play" aria-label="Sonnenlauf abspielen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button><input type="range" id="tRange" min="240" max="1320" step="5" aria-label="Uhrzeit"><span class="tm" id="tTxt">12:00</span><button class="tq" id="sunHide" aria-label="Sonnenlauf ausblenden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="verdictBox"></div>
   </div>
   <div class="foot" id="roomFoot" hidden><button class="ib" id="rfBack">Anderer Raum</button><button class="ib acc" id="rfMain">Standort prüfen</button></div>
