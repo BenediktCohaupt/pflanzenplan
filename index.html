@@ -21,7 +21,8 @@
    Ebenen trennen sich über Helligkeit: s1 Karten und Gruppen, s2 Knöpfe und Felder, s3 gedrückt. */
 :root{--bg:#0b0b0e;--ink:#f5f5f7;--mute:#a1a1aa;--line:#ffffff14;--s1:#17171c;--s2:#222228;--s3:#2e2e36;--glass:#1c1c22e0;
   --r1:10px;--r2:14px;--r3:20px;--r4:28px;
-  --acc:#5fd38d;--tint:#5fd38d24;--onacc:#06170d;--red:#ff6b6f;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark}
+  --acc:#5fd38d;--tint:#5fd38d24;--onacc:#06170d;--red:#ff6b6f;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark;
+  --tbh:calc(64px + max(12px,env(safe-area-inset-bottom)))} /* Platz der Tab-Leiste; nur per CSS, weil iOS den unteren Rand erst nach dem Start meldet */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -71,7 +72,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:-
 main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .cvw{flex:1;position:relative;min-height:0}
 .cvw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);padding:4px 12px calc(var(--tbh,88px) + 8px)}
+.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--ink);padding:4px 12px calc(var(--tbh) + 14px)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .empty{text-align:center;color:var(--mute);padding:28px 16px;max-width:65ch;margin:0 auto;font-size:14px}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
@@ -81,7 +82,7 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .layer.enter{clip-path:circle(0 at var(--ox,50%) var(--oy,100%))}
 .layer .lh{flex:none;display:flex;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
 .layer .lh h2{flex:1;margin:0;font-size:26px;line-height:44px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 24px) max(12px,env(safe-area-inset-left))}
+.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) calc(var(--tbh) + 24px) max(12px,env(safe-area-inset-left))}
 .layer .lb>*{max-width:760px;margin-left:auto;margin-right:auto}
 .layer .lb>input,.layer .lb>select,.layer .lb>textarea{display:block}
 .layer .lb>.scw{max-width:420px}
@@ -91,7 +92,7 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .srow input{flex:1}.srow select{width:auto;flex:none}
 
 /* Verlauf hinter der schwebenden Leiste, damit Text dort nicht durchscheint */
-.layer:not(#L-room):not(:has(>.foot:not([hidden])))::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--tbh,88px);background:linear-gradient(transparent,var(--bg) 75%);pointer-events:none}
+.layer:not(#L-room):not(:has(>.foot:not([hidden])))::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--tbh);background:linear-gradient(transparent,var(--bg) 75%);pointer-events:none}
 
 /* ---------- Listenzeile ---------- */
 .li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);width:100%}
@@ -114,32 +115,31 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 @keyframes pop{40%{transform:scale(1.28)}100%{transform:none}}
 @keyframes draw{to{stroke-dashoffset:0}}
 .grp{font-size:13px;font-weight:700;color:var(--mute);margin:16px 0 2px}
-.totop{position:absolute;right:14px;bottom:calc(var(--tbh,88px) + 12px);z-index:5;width:46px;height:46px;border-radius:50%;border:0;background:var(--s3);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
+.totop{position:absolute;right:14px;bottom:calc(var(--tbh) + 12px);z-index:5;width:46px;height:46px;border-radius:50%;border:0;background:var(--s3);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
 .totop.on{opacity:1;pointer-events:auto}.totop svg{width:22px;height:22px}
 
 /* ---------- Raumansicht / Simulation ---------- */
 .rcv{position:relative;flex:1 1 auto;min-height:170px}
 .rcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.simbar{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 8px) max(12px,env(safe-area-inset-left));background:var(--s1)}
+.simbar{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px max(12px,env(safe-area-inset-right)) calc(var(--tbh) + 12px) max(12px,env(safe-area-inset-left));background:var(--s1)}
 .simbar>*{max-width:760px;margin-left:auto;margin-right:auto}
 .seg{display:flex;gap:2px;padding:3px;border-radius:var(--r2);background:var(--s2)}
 .seg button{flex:1;min-height:44px;border-radius:11px;border:1px solid transparent;background:none;font-size:14px;font-weight:500;padding:0 2px;white-space:nowrap}
 .seg button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
 .seg button.on::before{content:"✓ "}
-.trow{display:flex;align-items:center;gap:6px;margin-top:4px}
+.trow{display:flex;align-items:center;gap:6px;margin-top:8px}
 .mrow{display:flex;align-items:center;gap:8px}.mrow .ib{width:56px}
 .simbar .seg+.mrow{margin-top:6px}
 .mn{flex:1;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .mn b{font-size:18px;line-height:22px}.mn small{font-size:12px;line-height:15px;color:var(--mute)}
-.sunopen,.tq{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border:0;background:none;color:var(--mute);font-size:14px}
-.sunopen{margin-top:4px;margin-bottom:0;padding:0 16px}.tq{width:44px;flex:none;padding:0}
-.sunopen svg,.tq svg{width:16px;height:16px}
+.sunopen{display:flex;margin-top:8px}.sunopen svg,.tq svg{width:16px;height:16px}
+.tq{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border:0;padding:0;background:none}
 .trow input[type=range]{flex:1;padding:0;margin:0;border:0;background:none;height:44px;accent-color:var(--mute)}
-.trow .tm{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.trow .tm{font-size:14px;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
 .rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:6px;margin:0;font-size:22px;line-height:28px;letter-spacing:-.02em;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 .rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
-.rinfo{position:absolute;left:max(12px,env(safe-area-inset-left));top:34px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
-.lg{display:inline-flex;align-items:center;gap:5px;margin-left:6px}.lg i{width:72px;height:8px;border-radius:4px}
+.rinfo{position:absolute;left:max(12px,env(safe-area-inset-left));top:36px;font-size:13px;line-height:20px;color:var(--ink);text-shadow:0 1px 4px #000;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
+.lg{display:inline-flex;align-items:center;gap:5px;margin-left:6px}.lg i{width:88px;height:10px;border-radius:5px;box-shadow:0 0 0 1px #ffffff40}
 .rhint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:13px;background:#1c1c22e6;color:var(--ink);border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
 .vacts{display:flex;gap:8px;margin-top:8px}.vacts .ib{flex:1}
 #L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
@@ -199,7 +199,7 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .rooms button{min-height:56px;border-radius:var(--r2);border:1px solid transparent;background:var(--s1);font-weight:500;text-align:left;padding:8px 12px}
 .rooms button small{display:block;color:var(--mute);font-size:12px;font-weight:400}
 .rooms button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
-.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 8px) max(12px,env(safe-area-inset-left));background:var(--s1);display:flex;justify-content:center;gap:8px}
+.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) calc(var(--tbh) + 8px) max(12px,env(safe-area-inset-left));background:var(--s1);display:flex;justify-content:center;gap:8px}
 .foot>.ib.acc,.foot>.fcol{flex:1;max-width:560px}
 .okmark{width:84px;height:84px;margin:10px auto;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;animation:pop .5s .2s}
 .okmark svg{width:44px;height:44px}.okmark path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .4s ease-out forwards}
@@ -270,16 +270,16 @@ ol.st{padding-left:20px;margin:6px 0;font-size:14px}ol.st li{margin:4px 0}
 .tabbar .tbi.to-r{transition-delay:.06s,0s,0s}.tabbar .tbi.to-l{transition-delay:0s,.06s,0s}
 
 /* ---------- Toast (hell, über der Tab-Leiste) ---------- */
-.toast{position:fixed;left:12px;right:12px;width:fit-content;max-width:min(480px,calc(100vw - 24px));margin:0 auto;bottom:calc(var(--tbh,88px) + 10px);transform:translateY(20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;pointer-events:none;display:flex;align-items:center;gap:12px}
+.toast{position:fixed;left:12px;right:12px;width:fit-content;max-width:min(480px,calc(100vw - 24px));margin:0 auto;bottom:calc(var(--tbh) + 10px);transform:translateY(20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;pointer-events:none;display:flex;align-items:center;gap:12px}
 .toast.on{opacity:1;transform:none;pointer-events:auto}
 .toast .ta{flex:none;white-space:nowrap;margin:-6px 0;background:none;border:0;color:#1d6b3f;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px}
 /* Steht unten ein Knopf (Fußleiste), sitzt der Hinweis darüber */
-body:has(.layer:not([hidden])>.foot:not([hidden])) .toast{bottom:calc(var(--tbh,88px) + 70px)}
+body:has(.layer:not([hidden])>.foot:not([hidden])) .toast{bottom:calc(var(--tbh) + 70px)}
 
 /* ---------- Niedrige Bildschirme: Raumansicht nutzt auch den Kopf ---------- */
 @media (max-height:740px){
   #L-room{top:0;z-index:40!important}
-  #L-room .rtitle{top:calc(6px + env(safe-area-inset-top))}#L-room .rinfo{top:calc(34px + env(safe-area-inset-top))}#L-room .rx{top:calc(6px + env(safe-area-inset-top))}
+  #L-room .rtitle{top:calc(6px + env(safe-area-inset-top))}#L-room .rinfo{top:calc(36px + env(safe-area-inset-top))}#L-room .rx{top:calc(6px + env(safe-area-inset-top))}
 }
 
 /* ---------- PC ---------- */
@@ -328,7 +328,7 @@ details .ib,details input,details select,details textarea{border-radius:10px} /*
   <div class="simbar">
     <div class="seg" id="hSeg" role="group" aria-label="Höhe" hidden><button data-h="0">Boden</button><button data-h="1">Fensterbank</button><button data-h="2">Regal</button></div>
     <div class="mrow" role="group" aria-label="Monat"><button class="ib" id="mPrev" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><div class="mn" aria-live="polite"><b id="mName"></b><small id="mNow">aktueller Monat</small></div><button class="ib" id="mNext" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
-    <button class="sunopen" id="sunOpen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Sonnenlauf zeigen</button>
+    <button class="ib wide sunopen" id="sunOpen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Sonnenlauf zeigen</button>
     <div class="trow" id="sunRow" hidden><button class="tq" id="play" aria-label="Sonnenlauf abspielen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button><input type="range" id="tRange" min="240" max="1320" step="5" aria-label="Uhrzeit"><span class="tm" id="tTxt">12:00</span><button class="tq" id="sunHide" aria-label="Sonnenlauf ausblenden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div id="verdictBox"></div>
   </div>
@@ -1613,9 +1613,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('online',()=>{if(connected())pullState()});
 /* ---------- Höhen messen, iPhone-Höhe ---------- */
 function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
-  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',(innerHeight-$('#tabbar').getBoundingClientRect().top)+'px');
+  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');
   drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
-addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
+addEventListener('resize',fixH);
+// iOS meldet die sicheren Ränder teils erst nach dem Start, ohne resize-Ereignis
+const ro=new ResizeObserver(()=>requestAnimationFrame(fixH));['#hdr','#flatW','#rcvW'].forEach(q=>ro.observe($(q)));
+addEventListener('orientationchange',()=>setTimeout(fixH,300));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
 
 /* ---------- Updates ---------- */
