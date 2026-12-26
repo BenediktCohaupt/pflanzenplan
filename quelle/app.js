@@ -165,7 +165,8 @@ function merge(remote){
 // (GitHub liefert Dateien über 1 MB nicht mehr mit Inhalt aus) und Abhaken lädt keine Bilder hoch.
 let photoUp=new Set(LS.get('fotos',[]));
 async function savePhotos(){
-  for(const p of Object.values(S.plants)){if(!p.img||photoUp.has(p.ih))continue;
+  // Nach jedem Bild neu nachsehen: während des Hochladens können Pflanzen dazukommen
+  for(let p;p=Object.values(S.plants).find(x=>x.img&&!photoUp.has(x.ih));){
     for(let t=0;;t++){const r=await gh(`/contents/fotos/${p.ih}.jpg`,{method:'PUT',body:JSON.stringify({message:'Vorschaubild',branch:BR,content:p.img.split(',')[1]})});
       if(r.ok||r.status===422)break; // 422: Datei gibt es schon
       if(r.status!==409||t===2)throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
@@ -196,8 +197,8 @@ async function doPull(){
 async function doPush(){
   if(!connected()||!dirty.size)return;syncUI('busy','Speichere …');
   try{
-    await savePhotos();
     for(let t=0;t<3;t++){
+      await savePhotos(); // danach ohne Pause weiter, damit Bilder und Stand zusammenpassen
       const sent=[...dirty].map(k=>[k,rev[k]]);
       try{sha=await writeFile('state.json',forSync(),sha,'Pflanzen aktualisiert')}
       catch(e){if(e.status!==409&&e.status!==422||t===2)throw e;
