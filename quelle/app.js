@@ -64,6 +64,11 @@ const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
   flower:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5C12 4 9 3 9 5.5S12 7.5 12 7.5zM12 7.5c0-3.5 3-4.5 3-2S12 7.5 12 7.5zM14.5 10c3.5 0 4.5 3 2 3s-2-3-2-3zM9.5 10c-3.5 0-4.5 3-2 3s2-3 2-3zM12 12.5V21M12 17c-2 0-3.5-1-4-2.5M12 18.5c2 0 3.5-1 4-2.5"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
 
+// Kennung eines Vorschaubilds (nicht kryptografisch): gleicher Inhalt = gleiche Datei im Daten-Repo
+function imgHash(u){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<u.length;i++){const c=u.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+  return (b>>>0).toString(16).padStart(8,'0')+(a>>>0).toString(16).padStart(8,'0')}
+
 /* ---------- Daten bereinigen: ALLES von außen läuft hier durch ---------- */
 const LV=v=>int(v,1,5);
 function cleanP(x){
@@ -75,13 +80,15 @@ function cleanP(x){
     t:str(x.t,300),note:str(x.note,300),last:okDate(x.last),add:okDate(x.add),img:okImg(x.img)?x.img:'',
     ok:['ok','dunkel','hell'].includes(x.ok)?x.ok:'',sunH:num(x.sunH,0,24,1),lux:int(x.lux,0,200000)};
   if(p.l[0]>p.l[1])p.l=[p.l[1],p.l[0]];
+  p.ih=p.img?imgHash(p.img):/^[0-9a-f]{16}$/.test(x.ih)?x.ih:'';
   return p;
 }
 const okEndpoint=u=>typeof u==='string'&&u.length<800&&/^https:\/\/[a-z0-9.-]+\.(push\.apple\.com|googleapis\.com|mozilla\.com|windows\.com|mozaws\.net)\//i.test(u);
 const okB64u=(s,min,max)=>typeof s==='string'&&s.length>=min&&s.length<=max&&/^[A-Za-z0-9_\-=]+$/.test(s);
 function cleanPush(x){
-  const o={sub:null,pub:'',subPub:'',hour:9};if(!x||typeof x!=='object')return o;
-  if(x.sub&&okEndpoint(x.sub.endpoint)&&x.sub.keys&&okB64u(x.sub.keys.p256dh,40,200)&&okB64u(x.sub.keys.auth,8,60))
+  const o={on:false,sub:null,pub:'',subPub:'',hour:9};if(!x||typeof x!=='object')return o;
+  o.on=x.on===true; // ohne ausdrückliches Einschalten bleibt alles aus
+  if(o.on&&x.sub&&okEndpoint(x.sub.endpoint)&&x.sub.keys&&okB64u(x.sub.keys.p256dh,40,200)&&okB64u(x.sub.keys.auth,8,60))
     o.sub={endpoint:x.sub.endpoint,keys:{p256dh:x.sub.keys.p256dh,auth:x.sub.keys.auth}};
   if(okB64u(x.pub,80,100))o.pub=x.pub;
   if(okB64u(x.subPub,80,100))o.subPub=x.subPub;
@@ -101,8 +108,16 @@ let S=cleanS(LS.get('state',{}));
 let CFG=LS.get('cfg',{}); // {user,repo,tok,pnKey} – Schlüssel nur lokal, nie in Sicherung/Sync
 let dirty=new Set(LS.get('dirty',[]));
 let sha=null;
+const rev={};function mark(k){dirty.add(k);rev[k]=(rev[k]||0)+1} // offen, bis genau dieser Stand hochgeladen ist
 function saveLocal(){LS.set('state',S);LS.set('dirty',[...dirty])}
-function change(key){dirty.add(key);saveLocal();renderAll();schedulePush()}
+function change(key){mark(key);saveLocal();renderAll();schedulePush()}
+
+// Pflanzen, die beim Anlegen nur Standardwerte bekamen, übernehmen neue Einträge der Pflegetabelle.
+// Von Hand geänderte Werte bleiben unberührt.
+function upgradeCare(){let n=0;for(const [id,p] of Object.entries(S.plants)){
+  if(p.t!==CARE_DEF.t||String(p.l)!==String(CARE_DEF.l)||String(p.w)!==String(CARE_DEF.w))continue;
+  const c=careFor(p.sci,p.gen,p.fam);if(!c)continue;p.l=[...c.l];p.w=[...c.w];p.t=c.t;
+  if(RID[p.room])p.ok=assess(p.room,p.x,p.y,p.h,p.l).ok;mark('p:'+id);n++}return n}
 
 /* ---------- Gießlogik (identisch im GitHub-Job send.mjs) ---------- */
 const summer=d=>{const m=(d||new Date()).getMonth()+1;return m>=4&&m<=9};
@@ -118,9 +133,10 @@ const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{
 const connected=()=>okUser(CFG.user)&&okRepo(CFG.repo)&&okTok(CFG.tok);
 let syncState={cls:'',txt:'Nur lokal'};
 function syncUI(cls,txt){syncState={cls,txt};const e=$('#oSync');if(e){e.className='sync '+(cls||'');e.lastElementChild.textContent=txt}}
+const zeitlimit=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
 function ghErr(s){return s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden':'GitHub-Fehler '+s}
 async function gh(path,opt={}){
-  const r=await fetch(`https://api.github.com/repos/${CFG.user}/${CFG.repo}${path}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+CFG.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}});
+  let r;try{r=await fetch(`https://api.github.com/repos/${CFG.user}/${CFG.repo}${path}`,{cache:'no-store',signal:zeitlimit(45000),...opt,headers:{Authorization:'Bearer '+CFG.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}})}catch(e){throw new Error('keine Verbindung zu GitHub')}
   let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j};
 }
 const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
@@ -131,7 +147,9 @@ async function ensureBranch(){
   if(!ref.ok)throw Object.assign(new Error('Repository ist leer – bitte mit README anlegen'),{status:ref.status});
   await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+BR,sha:ref.j.object.sha})});
 }
-async function readFile(n){const r=await gh(`/contents/${n}?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error(ghErr(r.status)),{status:r.status});return{sha:r.j.sha,data:JSON.parse(b64d(r.j.content))}}
+async function readFile(n){const r=await gh(`/contents/${n}?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error(ghErr(r.status)),{status:r.status});let c=r.j.content;
+  if(!c){const b=await gh('/git/blobs/'+r.j.sha);if(!b.ok)throw Object.assign(new Error(ghErr(b.status)),{status:b.status});c=b.j.content} // über 1 MB kommt der Inhalt nur so
+  return{sha:r.j.sha,data:JSON.parse(b64d(c))}}
 async function writeFile(n,data,prev,msg){const r=await gh(`/contents/${n}`,{method:'PUT',body:JSON.stringify({message:msg,branch:BR,content:b64e(JSON.stringify(data)),...(prev?{sha:prev}:{})})});if(r.ok)return r.j.content.sha;throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
 function merge(remote){
   const m=cleanS(remote);
@@ -139,29 +157,58 @@ function merge(remote){
     if(k==='push')m.push=S.push;
     else if(k.startsWith('p:')){const id=k.slice(2);if(S.plants[id])m.plants[id]=S.plants[id];else delete m.plants[id]}
   }
-  S=m;
+  // Vorschaubilder stehen nicht in state.json: vorhandene behalten, fehlende holt loadPhotos
+  for(const [id,p] of Object.entries(m.plants)){const o=S.plants[id];if(!p.img&&o&&o.img&&(!p.ih||p.ih===o.ih)){p.img=o.img;p.ih=o.ih}}
+  S=m;upgradeCare();
 }
-let pushT=null,pushing=false,again=false;
+// Vorschaubilder liegen einzeln unter fotos/<Kennung>.jpg. So bleibt state.json klein
+// (GitHub liefert Dateien über 1 MB nicht mehr mit Inhalt aus) und Abhaken lädt keine Bilder hoch.
+let photoUp=new Set(LS.get('fotos',[]));
+async function savePhotos(){
+  // Nach jedem Bild neu nachsehen: während des Hochladens können Pflanzen dazukommen
+  for(let p;p=Object.values(S.plants).find(x=>x.img&&!photoUp.has(x.ih));){
+    for(let t=0;;t++){const r=await gh(`/contents/fotos/${p.ih}.jpg`,{method:'PUT',body:JSON.stringify({message:'Vorschaubild',branch:BR,content:p.img.split(',')[1]})});
+      if(r.ok||r.status===422)break; // 422: Datei gibt es schon
+      if(r.status!==409||t===2)throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
+    photoUp.add(p.ih);LS.set('fotos',[...photoUp])}
+}
+async function loadPhotos(){
+  let n=0;
+  for(const [id,p] of Object.entries(S.plants)){if(p.img||!p.ih)continue;
+    const r=await gh(`/contents/fotos/${p.ih}.jpg?ref=${BR}`);if(!r.ok||!r.j||!r.j.content)continue;
+    const u='data:image/jpeg;base64,'+r.j.content.replace(/\s/g,''),q=S.plants[id];
+    if(okImg(u)&&q&&!q.img&&q.ih===imgHash(u)){q.img=u;photoUp.add(q.ih);n++}}
+  if(n){LS.set('fotos',[...photoUp]);saveLocal();renderAll()}
+}
+const forSync=()=>({...S,plants:Object.fromEntries(Object.entries(S.plants).map(([id,{img,...p}])=>[id,p])),at:new Date().toISOString()});
+// Laden und Speichern laufen immer nacheinander, sonst überschreibt ein alter Stand den neuen
+let job=Promise.resolve(),pulling=false,pushT=null;
+const nacheinander=f=>job=job.then(f,f);
 function schedulePush(){if(!connected()){syncUI('','Nur lokal');return}syncUI('busy','Ungespeichert …');clearTimeout(pushT);pushT=setTimeout(pushState,1500)}
-async function pullState(){
+function pushState(){return nacheinander(doPush)}
+function pullState(){if(!connected()||pulling)return job;pulling=true;return nacheinander(doPull).finally(()=>{pulling=false})}
+async function doPull(){
   if(!connected())return;syncUI('busy','Lade …');
   try{await ensureBranch();const f=await readFile('state.json');
-    if(f){sha=f.sha;merge(f.data);saveLocal();renderAll()}else{Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push')}
-    if(dirty.size)await pushState();else syncUI('ok','Synchronisiert');
-  }catch(e){syncUI('err',e.message)}
+    if(f){sha=f.sha;merge(f.data);saveLocal();renderAll();await loadPhotos()}else{Object.keys(S.plants).forEach(id=>mark('p:'+id));mark('push')}
+  }catch(e){syncUI('err',e.message);return}
+  if(dirty.size)await doPush();else syncUI('ok','Synchronisiert');
 }
-async function pushState(){
-  if(!connected())return;if(pushing){again=true;return}
-  pushing=true;const sending=new Set(dirty);dirty.clear();saveLocal();syncUI('busy','Speichere …');
+async function doPush(){
+  if(!connected()||!dirty.size)return;syncUI('busy','Speichere …');
   try{
     for(let t=0;t<3;t++){
-      try{sha=await writeFile('state.json',{...S,at:new Date().toISOString()},sha,'Pflanzen aktualisiert');syncUI('ok','Synchronisiert');break}
+      await savePhotos(); // danach ohne Pause weiter, damit Bilder und Stand zusammenpassen
+      const sent=[...dirty].map(k=>[k,rev[k]]);
+      try{sha=await writeFile('state.json',forSync(),sha,'Pflanzen aktualisiert')}
       catch(e){if(e.status!==409&&e.status!==422||t===2)throw e;
-        sending.forEach(k=>dirty.add(k));const f=await readFile('state.json');sha=f?f.sha:null;if(f){merge(f.data);renderAll()}
-        dirty.forEach(k=>sending.add(k));dirty.clear()}
+        const f=await readFile('state.json');sha=f?f.sha:null;if(f){merge(f.data);saveLocal();renderAll()}continue}
+      // Erst jetzt gilt es als gespeichert, und nur, was seitdem nicht wieder geändert wurde
+      for(const [k,v] of sent)if(rev[k]===v)dirty.delete(k);
+      saveLocal();break;
     }
-  }catch(e){sending.forEach(k=>dirty.add(k));saveLocal();syncUI('err','Nicht gespeichert – '+e.message)}
-  finally{pushing=false;if(again){again=false;pushState()}}
+    if(dirty.size)schedulePush();else syncUI('ok','Synchronisiert');
+  }catch(e){saveLocal();syncUI('err','Nicht gespeichert – '+e.message)}
 }
 
 /* ---------- Licht: Bewertung eines Platzes ---------- */
@@ -231,9 +278,9 @@ function drawStructure(c,v,opt){opt=opt||{};
 }
 function drawNorth(c,v,x,y){const a=-PLAN.meta.north*Math.PI/180,nv=v.D(Math.sin(a),Math.cos(a)),ang=Math.atan2(nv[0],-nv[1]);
   c.save();c.translate(x,y);c.rotate(ang);
-  c.fillStyle='#1a1d26';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
+  c.fillStyle='#222228';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
   c.fillStyle='#9aa1ad';c.beginPath();c.moveTo(0,12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
-  c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
+  c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
 // Pflanze als rundes Foto mit Statusring; Tropfen = heute gießen
 const IMGC={};
 function plantImg(id,p){if(!p.img)return null;let e=IMGC[id];if(e&&e.src===p.img)return e.ok?e.im:null;
@@ -360,9 +407,9 @@ function drawPlants(c,v,list,r,opt){opt=opt||{};const g=groupPlants(v,list,r),pl
     if(q.items.length===1){const [id,p]=q.items[0];plantDot(c,v,p,id,{r,at:[q.X,q.Y]})}
     else{const n=q.items.length;q.items.slice(0,3).reverse().forEach(([id,p],k,arr)=>{const off=(arr.length-1-k)*r*.45;plantDot(c,v,p,id,{r,at:[q.X-off,q.Y]})});
       const bx=q.X+r*.85,by=q.Y-r*.85,bad=q.items.some(([,p])=>p.ok&&p.ok!=='ok');circ(c,bx,by,9,'#0b0c10');circ(c,bx,by,7.5,bad?'#ff7a66':'#eef0f4');
-      c.fillStyle='#0b0c10';c.font='800 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),bx,by+.5)}
+      c.fillStyle='#0b0c10';c.font='800 10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),bx,by+.5)}
     if(opt.labels){const t=q.items.length>1?`${q.items.length} Pflanzen`:(q.items[0][1].n.length>14?q.items[0][1].n.slice(0,13)+'…':q.items[0][1].n);
-      c.font='500 11px Rubik,sans-serif';const tw=c.measureText(t).width+12,th=17;
+      c.font='500 11px system-ui,sans-serif';const tw=c.measureText(t).width+12,th=17;
       const cand=[[q.X-tw/2,q.Y+r+4],[q.X-tw/2,q.Y-r-4-th],[q.X+r+4,q.Y-th/2],[q.X-r-4-tw,q.Y-th/2]];
       const hit=a=>placed.some(b=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)||a.x<2||a.y<2||a.x+a.w>opt.w-2||a.y+a.h>opt.h-2;
       for(const [lx,ly] of cand){const a={x:lx,y:ly,w:tw,h:th};if(hit(a))continue;placed.push(a);
@@ -387,15 +434,16 @@ function drawFlat(){
   c.textAlign='left';c.textBaseline='top';
   const plist=Object.entries(S.plants).filter(([,p])=>p.room),occ=groupPlants(v,plist,11).map(q=>({x:q.X-11-4-(q.items.length>1?11:0),y:q.Y-11-10,w:22+8+(q.items.length>1?22:0),h:22+14}));
   for(const r of ROOMS){const L=r.lab,sp=(L?[[L[0],L[1]],[L[2],L[1]],[L[2],L[3]],[L[0],L[3]]]:r.poly).map(q=>v.P(q[0],q[1])),b=bboxOf(sp),bw=b[2]-b[0]-12;
-    let fs=13;c.font=`500 ${fs}px Rubik,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px Rubik,sans-serif`}
+    let fs=13;c.font=`500 ${fs}px system-ui,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px system-ui,sans-serif`}
     if(c.measureText(r.name).width>bw){ // schmaler Raum: senkrecht beschriften
-      const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px Rubik,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
+      const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px system-ui,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
       c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);labelPill(c,r.name,0,0,fs);c.restore();continue}
     // Beschriftung in eine Ecke des Raums, die nicht von Pflanzen belegt ist
     const tw=c.measureText(r.name).width+10,th=fs+6,pad=r.outdoor?7:9;
     const cand=[[b[0]+8,b[1]+pad],[b[2]-8-tw+5,b[1]+pad],[b[0]+8,b[3]-pad-th+3],[b[2]-8-tw+5,b[3]-pad-th+3]];
+    for(const fy of [.5,.25,.75,0,1])for(const fx of [.5,0,1])cand.push([b[0]+8+(b[2]-b[0]-11-tw)*fx,b[1]+pad+(b[3]-b[1]-2*pad-th+3)*fy]);
     const free=([x,y])=>!occ.some(o=>x-5<o.x+o.w&&x-5+tw>o.x&&y-3<o.y+o.h&&y-3+th>o.y);
-    const pos=cand.find(free);if(pos)labelPill(c,r.name,pos[0],pos[1],fs);else{c.globalAlpha=.55;labelPill(c,r.name,cand[0][0],cand[0][1],fs);c.globalAlpha=1}}
+    const pos=cand.find(free);if(pos)labelPill(c,r.name,pos[0],pos[1],fs);else{c.globalAlpha=.85;labelPill(c,r.name,cand[0][0],cand[0][1],fs);c.globalAlpha=1}}
   flatG=drawPlants(c,v,plist,11);
   drawNorth(c,v,w-28,30);
 }
@@ -459,7 +507,7 @@ function sunPatches(x,v,r,d,z,k){
 function drawRoom(){
   const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
   const dpr=cv.width/w;
-  const v=roomV=makeView(roomBox(r),w,h,16,ROT(),52);
+  const v=roomV=makeView(roomBox(r),w,h-(RS.place?36:0),16,ROT(),52);
   const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=s.alt>0&&!RS.heat;
   const z=RS.place?HEIGHTS[RS.place.h].z:.05,k=.55*Math.min(1,s.alt/20+.35);
   // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
@@ -499,7 +547,7 @@ function drawRoom(){
     c.fillStyle='#fff3c4';c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
   else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,7,0,7);c.fill()}
   roomG=drawPlants(c,v,Object.entries(S.plants).filter(([id,p])=>p.room===r.id&&!(RS.place&&RS.place.id===id)),14,{labels:true,w,h,avoid:[{x:0,y:0,w,h:56},{x:w*.15,y:h-40,w:w*.7,h:40},{x:w-64,y:54,w:64,h:56}]});
-  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
+  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px system-ui,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
   if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,13,0,7);c.fill();c.restore();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(X,Y,13,0,7);c.stroke();
     c.fillStyle='#06170d';c.beginPath();c.arc(X,Y,4,0,7);c.fill()}
   drawNorth(c,v,w-30,82);
@@ -555,7 +603,7 @@ function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const l
 function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
 function goBack(){if(closePick())return;const t=topLayer();
   if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
-  else if(t==='scan'){if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
+  else if(t==='scan'){stopIdentify();if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
   else if(t)hideLayer(t);
 }
 function closeAllLayers(){if(!$('#flip').hidden)closeCard();[...STACK].forEach(hideLayer)}
@@ -563,13 +611,13 @@ let tbLast=null;
 function tabGlide(){
   const on=document.querySelector('.tabbar .tb.on:not(.tbscan)'),ind=document.querySelector('.tabbar .tbi');if(!ind)return;
   if(!on){ind.style.opacity='0';return}
-  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+r.width*.3,rr=bar.right-r.right+r.width*.3;
+  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+2,rr=bar.right-r.right+2;
   ind.classList.toggle('to-r',tbLast!=null&&l>tbLast);ind.classList.toggle('to-l',tbLast!=null&&l<tbLast);
   ind.style.opacity='1';ind.style.setProperty('--l',l+'px');ind.style.setProperty('--r',rr+'px');tbLast=l;
 }
 function tabState(){const base=STACK.filter(n=>['list','water','opts','scan'].includes(n)).pop()||null;
-  const m={tHome:!base,tList:base==='list',tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'};
-  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tabGlide()}
+  const m={tHome:!base,tList:base==='list'||base==='scan'&&!!SC.edit,tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'&&!SC.edit};
+  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tileState();tabGlide()}
 function tabTo(name,btn){
   if(btn){const r=btn.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top)}
   const t=topLayer();
@@ -584,13 +632,14 @@ function tabTo(name,btn){
 
 /* ---------- Kopf ---------- */
 let LVF='all';
+function tileState(){document.querySelectorAll('.money button').forEach(b=>b.classList.toggle('on',STACK.includes('list')&&b.dataset.lv===LVF))}
 function renderHead(){
   const ps=Object.values(S.plants),tot=ps.length,due=ps.filter(isDue).length,bad=ps.filter(p=>p.ok&&p.ok!=='ok').length,fine=tot-due;
   const pct=tot?Math.round(fine/tot*100):0;
   $('#cnt').textContent=fine;$('#tot').textContent=tot;$('#pct').textContent=tot?pct+' %':'–';
-  $('#pgDark').innerHTML=$('#pg .pgt').innerHTML;$('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
+  $('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
   $('#kAll').textContent=tot;$('#kDue').textContent=due;$('#kDue').className=due?'due':'';$('#kBad').textContent=bad;$('#kBad').className=bad?'warn':'';
-  document.querySelectorAll('.money button').forEach(b=>b.classList.toggle('on',STACK.includes('list')&&b.dataset.lv===LVF));
+  tileState();
   $('#empty').hidden=tot>0;
 }
 
@@ -605,8 +654,8 @@ function renderList(){
   ids.sort((a,b)=>{const A=S.plants[a],B=S.plants[b];return sort==='name'?A.n.localeCompare(B.n,'de'):sort==='room'?(A.room+A.n).localeCompare(B.room+B.n,'de'):dueIn(A)-dueIn(B)});
   const lbl={all:'Alle Pflanzen',due:'Heute zu gießen',bad:'Standort ungünstig'}[LVF];
   $('#lvSum').textContent=`${lbl}: ${ids.length}`+(LVF!=='all'?' · Filter über die Kacheln oben ändern':'');
-  $('#lvList').innerHTML=ids.length?ids.map(id=>{const p=S.plants[id];return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${badgeHTML(p)}</span></button><span class="p" style="color:${isDue(p)?'#9fd0ff':'var(--mute)'}">${esc(dueTxt(p))}</span></div>`}).join('')
-    :`<div class="empty"><b>${Object.keys(S.plants).length?'Nichts gefunden':'Noch keine Pflanzen'}</b>${Object.keys(S.plants).length?'Suche ändern oder oben auf „Pflanzen“ tippen.':'Tippe unten auf „Scannen“, um die erste Pflanze anzulegen.'}</div>`;
+  $('#lvList').innerHTML=ids.length?ids.map(id=>{const p=S.plants[id];return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span class="rb">${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} ${badgeHTML(p)}</span></button><span class="p" style="color:${isDue(p)?'#9fd0ff':'var(--mute)'}">${esc(dueTxt(p))}</span></div>`}).join('')
+    :`<div class="empty"><b>${Object.keys(S.plants).length?'Nichts gefunden':'Noch keine Pflanzen'}</b>${Object.keys(S.plants).length?'Suche ändern oder oben auf „Pflanzen“ tippen.':'Tippe unten auf den grünen Knopf, um die erste Pflanze anzulegen.'}</div>`;
   renderHead();
 }
 
@@ -618,7 +667,7 @@ function renderWater(){
   ids.forEach(id=>{const d=dueIn(S.plants[id]);(d<=0?grp.due:d<=7?grp.week:grp.later).push(id)});
   const row=id=>{const p=S.plants[id],done=p.last===today();
     return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'')} · alle ${interval(p)} Tage · ${done?'heute gegossen':esc(dueTxt(p))}</span></button><button class="chk${done?' on':''}" data-water="${id}" aria-label="${esc(p.n)} gegossen">${ICON.check}</button></div>`};
-  const push=S.push.sub?'':`<div class="status">Gieß-Mitteilungen sind noch nicht eingerichtet. <button class="ib" id="goPush" style="margin-top:6px;width:100%">In den Optionen einrichten</button></div>`;
+  const push=S.push.on&&!S.push.sub?`<div class="status err">Die Gieß-Mitteilungen sind nicht mehr verbunden. <button class="ib" id="goPush" style="margin-top:6px;width:100%">In den Optionen neu verbinden</button></div>`:'';
   $('#wBody').innerHTML=push+(grp.due.length?`<div class="grp">Heute</div>${grp.due.map(row).join('')}`:'<div class="status ok">Heute muss nichts gegossen werden.</div>')
     +(grp.week.length?`<div class="grp">Diese Woche</div>${grp.week.map(row).join('')}`:'')+(grp.later.length?`<div class="grp">Später</div>${grp.later.map(row).join('')}`:'');
   const gp=$('#goPush');if(gp)gp.onclick=()=>tabTo('opts');
@@ -652,19 +701,20 @@ function renderCard(){
   $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span></div>`;
   const L=x=>LVL[x];
   $('#fBack').innerHTML=`<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
-    <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
+    <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${isDue(p)?'Heute':esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
     <dl class="kv"><dt>Platz</dt><dd>${esc(RID[p.room]?RID[p.room].name:'–')}, ${esc(HEIGHTS[p.h].n)}</dd><dt>Mag</dt><dd>${esc(L(p.l[0]))}${p.l[1]!==p.l[0]?' bis '+esc(L(p.l[1])):''}</dd>
     <dt>Gießabstand</dt><dd>Sommer ${p.w[0]} Tage, Winter ${p.w[1]} Tage</dd><dt>Zuletzt</dt><dd>${p.last?esc(dFmt.format(parseDay(p.last))):'noch nie'}</dd>${p.fam?`<dt>Familie</dt><dd>${esc(p.fam)}</dd>`:''}</dl>
     <p class="hint">${esc(p.t)}</p>
     <div class="acts"><button class="ib acc" data-c="water">${p.last===today()?'Heute gegossen ✓':'Gegossen'}</button><button class="ib" data-c="sim">Sonne ansehen</button><button class="ib" data-c="move">Platz ändern</button><button class="ib" data-c="edit">Werte anpassen</button></div>
-    <div class="danger"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
+    <div class="dz"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
   PIX.get(id).then(u=>{if(u&&CARD===id){const ph=$('#fFront .ph');if(ph)ph.style.backgroundImage=`url("${u}")`}});
-  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];closeCard();change('p:'+id);
+  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];dropPix(id);closeCard();change('p:'+id);
     toastAct(`${bak.n} gelöscht`,'Rückgängig',()=>{S.plants[id]=bak;change('p:'+id)})});
 }
 function cardAct(a){const id=CARD,p=S.plants[id];if(!p)return;
   if(a==='water'){water(id);renderCard();return}
   closeCard();
+  if(a==='sim'&&!RID[p.room]){toast('Lege zuerst einen Platz fest');a='move'}
   if(a==='sim'){const as=assess(p.room,p.x,p.y,p.h,p.l);openRoom(p.room,{mark:{x:p.x,y:p.y},verdict:verdictHTML(as,p,false)})}
   if(a==='move'){startScan({edit:id,step:3})}
   if(a==='edit'){startScan({edit:id,step:6})}
@@ -684,9 +734,15 @@ const PIX=(()=>{let dbp=null;
     set:(id,u)=>okBig(u)?tx('readwrite',st=>st.put(u,id)).catch(()=>{}):Promise.resolve(),
     del:id=>tx('readwrite',st=>st.delete(id)).catch(()=>{})}})();
 
+// Fotos gelöschter Pflanzen entfernen, sobald „Rückgängig“ vorbei ist (spätestens beim nächsten Start)
+function sweepPix(){const l=LS.get('delpix',[]);if(!Array.isArray(l)||!l.length)return;l.forEach(id=>{if(!S.plants[id])PIX.del(id)});LS.del('delpix')}
+let sweepT=null;function dropPix(id){LS.set('delpix',[...LS.get('delpix',[]),id]);clearTimeout(sweepT);sweepT=setTimeout(sweepPix,9000)}
+
 /* ---------- Scannen & Anlegen ---------- */
 const SC={step:1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:null,busy:false,err:''};
+let scanRun=0,scanAbort=null;function stopIdentify(){scanRun++;SC.busy=false;if(scanAbort){scanAbort.abort();scanAbort=null}}
 function startScan(o){
+  stopIdentify();
   o=o||{};Object.assign(SC,{step:o.step||1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:o.edit||null,busy:false,err:''});
   if(SC.edit){const p=S.plants[SC.edit];SC.pick={n:p.n,sci:p.sci,gen:p.gen,fam:p.fam,l:[...p.l],w:[...p.w],t:p.t};SC.room=p.room;SC.h=p.h;SC.x=p.x;SC.y=p.y;SC.thumb=p.img}
   closeAllLayers();
@@ -714,8 +770,8 @@ function renderScan(){
       <div class="orgs" role="radiogroup" aria-label="Was ist auf dem Foto">${OPT.map(([k,n,d,ic])=>`<button role="radio" aria-checked="${SC.organ===k}" data-organ="${k}" class="org${SC.organ===k?' on':''}"><span class="oi">${ic}</span><span class="ot"><b>${n}</b><small>${d}</small></span><span class="ock">${ICON.check}</span></button>`).join('')}</div>
       <div class="err">${esc(SC.err)}</div>
       <button class="lnk" id="scRe">Anderes Foto wählen</button>
-      <p class="hint" style="text-align:center">Das Foto geht nur zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy.</p></div>`;
-    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Weiter: Pflanze erkennen</button>${why?'<button class="ib wide" id="scHand">Namen selbst eingeben</button>':''}</div>`;
+      <p class="hint" style="text-align:center">Das Foto geht zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy. Nur ein kleines Vorschaubild wird mit dem privaten Daten-Repo synchronisiert.</p></div>`;
+    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Weiter: Pflanze erkennen</button>${why||SC.err?'<button class="ib wide" id="scHand">Namen selbst eingeben</button>':''}</div>`;
   }else if(SC.step===2){
     if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt="Dein Foto"><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
     const list=(SC.res||[]).map((r,i)=>{const c=careFor(r.sci,r.gen,r.fam);return `<button class="li" data-res="${i}" style="border-left:0;border-right:0;border-top:0;background:none;text-align:left"><span class="thumb">${ICON.leaf}</span><span class="t"><b>${esc(r.common||(c?c.n:r.sci))}</b><span>${esc(r.sci)}${c?'':' · keine Pflegedaten, Standardwerte'}</span></span><span class="badge ${r.score>=.5?'b-ok':r.score>=.2?'b-mid':'b-n'}">${Math.round(r.score*100)} %</span></button>`}).join('');
@@ -730,8 +786,8 @@ function renderScan(){
     B.innerHTML=stepsHTML()+`<div class="campre"><span class="spin"></span><b>Sonne wird simuliert …</b><p>Ich rechne aus, wie viel Licht der Platz im Frühjahr, Sommer und Winter bekommt.</p></div>`;F.hidden=true;
   }else if(SC.step===5){
     B.innerHTML=`<div class="okmark">${ICON.check.replace('stroke-width="3"','stroke-width="3.2"')}</div><h2 style="text-align:center;margin:4px 0">${esc(SC.pick.n)} ist angelegt</h2>
-      <p class="hint" style="text-align:center;margin:6px auto">Gießen alle ${interval(S.plants[SC.saved])} Tage. Nächstes Mal: ${esc(dFmt.format(parseDay(nextDay(S.plants[SC.saved]))))}.${S.push.sub?' Du bekommst dann morgens eine Mitteilung.':' Richte in den Optionen die Gieß-Mitteilungen ein, damit du erinnert wirst.'}</p>
-      <label class="f">Wann wurde zuletzt gegossen?</label><div class="seg" id="lastSeg">${[['0','Heute'],['3','Vor ein paar Tagen'],['x','Weiß nicht']].map(([k,n])=>`<button data-last="${k}" class="${(SC.lastSel||'0')===k?'on':''}">${n}</button>`).join('')}</div>`;
+      <p class="hint" style="text-align:center;margin:6px auto">Gießen alle ${interval(S.plants[SC.saved])} Tage. Nächstes Mal: ${esc(dFmt.format(parseDay(nextDay(S.plants[SC.saved]))).replace(/\.$/,''))}.${S.push.sub?' Du bekommst dann eine Mitteilung.':''}</p>
+      <label class="f">Wann wurde zuletzt gegossen?</label><div class="seg" id="lastSeg">${[['0','Heute'],['3','Vor 3 Tagen'],['x','Weiß nicht']].map(([k,n])=>`<button data-last="${k}" class="${(SC.lastSel||'0')===k?'on':''}">${n}</button>`).join('')}</div>`;
     F.innerHTML=`<button class="ib" id="scAnother">Noch eine Pflanze</button><button class="ib acc" id="scDone">Fertig</button>`;
   }else if(SC.step===6){
     const p=SC.pick;
@@ -762,16 +818,18 @@ function cleanRes(j){const out=[];for(const r of (j&&Array.isArray(j.results)?j.
 async function identify(){
   if(!CFG.pnKey){SC.err='Bitte zuerst den Pl@ntNet-Schlüssel in den Optionen eintragen.';renderScan();return}
   if(!cooldown('scan',4000))return;
-  SC.step=2;SC.busy=true;SC.res=null;renderScan();
+  SC.step=2;SC.err='';SC.busy=true;SC.res=null;renderScan();
+  const run=++scanRun,ac=scanAbort=new AbortController();let zuLang=false;const tm=setTimeout(()=>{zuLang=true;ac.abort()},25000);
   try{const bin=atob(SC.img.split(',')[1]);const blob=new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:'image/jpeg'});const fd=new FormData();fd.append('images',blob,'pflanze.jpg');fd.append('organs',SC.organ);
-    const r=await fetch(`https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(CFG.pnKey)}&lang=de&nb-results=5`,{method:'POST',body:fd,referrerPolicy:'strict-origin'});
-    SC.busy=false;
+    const r=await fetch(`https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(CFG.pnKey)}&lang=de&nb-results=5`,{method:'POST',body:fd,signal:ac.signal,referrerPolicy:'strict-origin'});
+    if(run!==scanRun)return;SC.busy=false;
     if(r.status===404){SC.res=[];renderScan();return}
     if(r.status===401||r.status===403){SC.step=1;SC.err='Pl@ntNet lehnt den Schlüssel ab. Prüfe ihn in den Optionen. Bei Pl@ntNet müssen „Expose my API key“ angehakt und https://benediktcohaupt.github.io als „Authorized domain“ eingetragen sein.';renderScan();return}
     if(r.status===429){SC.step=1;SC.err='Das Tageskontingent von Pl@ntNet ist aufgebraucht (500 pro Tag). Morgen geht es wieder, bis dahin Namen von Hand eingeben.';renderScan();return}
     if(!r.ok){SC.step=1;SC.err='Pl@ntNet antwortet gerade nicht (Fehler '+r.status+'). Versuche es gleich noch einmal.';renderScan();return}
-    SC.res=cleanRes(await r.json());renderScan();
-  }catch(e){SC.busy=false;SC.step=1;SC.err='Keine Verbindung zu Pl@ntNet. Bist du online? Falls ja: Bei Pl@ntNet „Expose my API key“ anhaken und https://benediktcohaupt.github.io als „Authorized domain“ eintragen.';renderScan()}
+    const j=await r.json();if(run!==scanRun)return;SC.res=cleanRes(j);renderScan();
+  }catch(e){if(run!==scanRun)return;SC.busy=false;SC.step=1;SC.err=zuLang?'Pl@ntNet antwortet nicht. Versuche es später noch einmal oder gib den Namen von Hand ein.':'Keine Verbindung zu Pl@ntNet. Bist du online? Falls ja: Bei Pl@ntNet „Expose my API key“ anhaken und https://benediktcohaupt.github.io als „Authorized domain“ eintragen.';renderScan()}
+  finally{clearTimeout(tm)}
 }
 function pickFrom(r){const c=careFor(r.sci,r.gen,r.fam)||CARE_DEF;SC.pick={n:r.common?cap(r.common):c.n,sci:r.sci,gen:r.gen,fam:r.fam,l:[...c.l],w:[...c.w],t:c.t};SC.step=3;renderScan()}
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -820,14 +878,18 @@ function savePlant(){
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function renderOpts(){
-  const st=S.push.sub?'<div class="status ok">Gieß-Mitteilungen sind aktiv auf diesem Gerät.</div>':!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'<div class="status">Noch nicht eingerichtet.</div>';
+  const st=S.push.sub?`<div class="status ok" id="oPushInfo">${pushHere()?'Eingeschaltet auf diesem Gerät.':'Eingeschaltet auf einem anderen Gerät.'}</div>`:S.push.on?'<div class="status err">Die Verbindung zum Handy ist verloren. Tippe auf „Mitteilungen neu verbinden“.</div>':'<div class="status">Ausgeschaltet.</div>';
+  const need=!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'';
   $('#oBody').innerHTML=`
   <h3>Gieß-Mitteilungen</h3>${st}
-  <label class="f" for="oHour">Uhrzeit der täglichen Mitteilung</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
+  <details ${S.push.on?'open':''}><summary>${S.push.on?'Einstellungen':'Einschalten'}</summary>
+  ${S.push.sub?'':need}
+  <label class="f" for="oHour">Mitteilung frühestens um</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
+  <p class="hint">Den Zeitplan startet GitHub kostenlos, aber unpünktlich: Die Mitteilung kommt oft ein bis zweieinhalb Stunden später. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
   <label class="f" for="oPub">Öffentlicher Push-Schlüssel (VAPID)</label><input id="oPub" maxlength="100" autocomplete="off" value="${esc(S.push.pub)}" placeholder="B…"><div class="err" id="oPubErr"></div>
-  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.sub?'Mitteilungen neu verbinden':'Mitteilungen aktivieren'}</button>
-  ${S.push.sub?'<div class="row" style="margin-top:8px"><button class="ib" id="oTest" style="flex:1">Test auf diesem Gerät</button><button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>':''}
-  <p class="hint">Die Mitteilung schickt ein kostenloser GitHub-Zeitplan einmal am Tag, sobald etwas zu gießen ist. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
+  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.on?'Mitteilungen neu verbinden':'Mitteilungen einschalten'}</button>
+  ${S.push.on?`<div class="row" style="margin-top:8px">${pushHere()?'<button class="ib" id="oTest" style="flex:1">Test senden</button>':''}<button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>`:''}
+  </details>
   <details><summary>Push-Schlüssel erzeugen (einmalig)</summary>
     <ol class="st"><li>Auf „Schlüsselpaar erzeugen“ tippen.</li><li>Den <b>privaten</b> Schlüssel im Daten-Repo als Secret <code>VAPID_PRIVATE_KEY</code> speichern (Settings → Secrets and variables → Actions → New repository secret).</li><li>Den öffentlichen Schlüssel ebenso als <code>VAPID_PUBLIC_KEY</code>. Er steht danach auch oben im Feld.</li></ol>
     <button class="ib wide" id="oGen">Schlüsselpaar erzeugen</button>
@@ -858,16 +920,17 @@ function renderOpts(){
     <textarea id="bkTxt" rows="3" maxlength="2000000" placeholder="Sicherung hier einfügen" hidden style="margin-top:8px"></textarea><button class="ib wide hold" id="bkApply" hidden style="margin-top:6px">Halten: Sicherung übernehmen</button>
     <p class="hint">Grundriss: magicplan-Scan vom 19.12.2026 (Wände, 8 Fenster, 9 Türen). Ausrichtung: Balkon 100° (Osten). Sonnenstand: NOAA-Näherung für Dortmund. Darüber liegender Balkon (4 × 1 m) und Sichtschutz sind in der Verschattung berücksichtigt. Erkennung: Pl@ntNet (500 Erkennungen pro Tag kostenlos). Pflegewerte: eingebaute Tabelle für gängige Zimmerpflanzen, je Pflanze anpassbar.</p>
   </details>`;
-  bindOpts();
+  bindOpts();pushCheck();
 }
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
 function bindOpts(){
-  $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung täglich um ${S.push.hour}:00 Uhr`)};
+  $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung frühestens um ${S.push.hour}:00 Uhr`)};
   $('#oPub').oninput=e=>{const v=e.target.value.trim();$('#oPubErr').textContent=v&&!okB64u(v,80,100)?'Der Schlüssel ist 87 Zeichen lang und beginnt meist mit „B“.':''};
   $('#oPush').onclick=enablePush;
   if($('#oTest'))$('#oTest').onclick=async()=>{const reg=await navigator.serviceWorker.ready;reg.showNotification('Pflanzenplan',{body:'So sehen die Gieß-Mitteilungen aus.',icon:'icon-192.png',tag:'test'})};
-  if($('#oOff'))$('#oOff').onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}S.push.sub=null;S.push.subPub='';change('push');renderOpts();toast('Mitteilungen ausgeschaltet')};
+  if($('#oOff'))$('#oOff').onclick=async()=>{const hier=pushHere();S.push.on=false;S.push.sub=null;S.push.subPub='';LS.del('pushEp');change('push');renderOpts();toast('Mitteilungen ausgeschaltet');
+    if(hier)try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}};
   $('#oGen').onclick=async()=>{try{const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
       const pub=b64u(await crypto.subtle.exportKey('raw',k.publicKey)),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
       $('#oPriv').value=jwk.d;$('#oPubN').value=pub;$('#oPub').value=pub;$('#oKeys').hidden=false;S.push.pub=pub;change('push');toast('Schlüsselpaar erzeugt – privaten jetzt als Secret speichern')}
@@ -878,13 +941,13 @@ function bindOpts(){
     CFG.pnKey=v||undefined;LS.set('cfg',CFG);renderOpts();toast(v?'Pl@ntNet-Schlüssel gespeichert':'Schlüssel entfernt')};
   $('#btnConnect').onclick=()=>{const u=$('#ghUser').value.trim(),r=$('#ghRepo').value.trim(),t=$('#ghTok').value.trim();
     $('#ghErr').textContent=!okUser(u)?'Benutzername prüfen':!okRepo(r)?'Repository-Name prüfen':!okTok(t)?'Der Schlüssel beginnt mit github_pat_':'';
-    if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);pullState().then(renderOpts)};
+    if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);photoUp=new Set();LS.del('fotos');pullState().then(renderOpts)};
   $('#btnDisconnect').onclick=()=>{const k=CFG.pnKey;CFG={pnKey:k};LS.set('cfg',CFG);syncUI('','Nur lokal');renderOpts();toast('Getrennt – speichert nur noch auf diesem Gerät')};
   $('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sicherung kopiert')}catch(e){toast('Kopieren nicht erlaubt')}};
   $('#bkPaste').onclick=()=>{$('#bkTxt').hidden=false;$('#bkApply').hidden=false;$('#bkTxt').focus()};
   holdBtn($('#bkApply'),'Zum Übernehmen gedrückt halten',()=>{let j;try{j=JSON.parse($('#bkTxt').value)}catch(e){toast('Das ist keine gültige Sicherung');return}
-    const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));Object.keys(bak.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push');saveLocal();renderAll();schedulePush();
-    toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{S=bak;saveLocal();renderAll();schedulePush()})});
+    const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>mark('p:'+id));Object.keys(bak.plants).forEach(id=>mark('p:'+id));mark('push');saveLocal();renderAll();schedulePush();
+    toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{[...Object.keys(S.plants),...Object.keys(bak.plants)].forEach(id=>mark('p:'+id));mark('push');S=bak;saveLocal();renderAll();schedulePush()})});
 }
 async function enablePush(){
   const pub=$('#oPub').value.trim();
@@ -898,15 +961,24 @@ async function enablePush(){
     const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
     if(s&&S.push.subPub!==pub){await s.unsubscribe();s=null}
     if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(pub)});
-    const j=s.toJSON();S.push=cleanPush({...S.push,pub,subPub:pub,sub:{endpoint:j.endpoint,keys:j.keys}});
+    const j=s.toJSON();S.push=cleanPush({...S.push,on:true,pub,subPub:pub,sub:{endpoint:j.endpoint,keys:j.keys}});
     if(!S.push.sub){toast('Unerwartete Antwort vom Gerät – bitte erneut versuchen');renderOpts();return}
-    change('push');renderOpts();toast(connected()?'Mitteilungen aktiv':'Mitteilungen aktiv – jetzt noch die Synchronisierung verbinden');
-  }catch(e){toast('Aktivieren fehlgeschlagen: '+(e&&e.message||'unbekannt').slice(0,80));renderOpts()}
+    LS.set('pushEp',S.push.sub.endpoint);change('push');renderOpts();toast(connected()?'Mitteilungen eingeschaltet':'Mitteilungen eingeschaltet – jetzt noch die Synchronisierung verbinden');
+  }catch(e){toast('Einschalten fehlgeschlagen: '+(e&&e.message||'unbekannt').slice(0,80));renderOpts()}
 }
-// Abo beim Start prüfen (iOS erneuert es manchmal)
-async function refreshSub(){if(!S.push.sub||!pushOK())return;try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();
-  if(!s){S.push.sub=null;change('push');return}
-  const j=s.toJSON();if(j.endpoint!==S.push.sub.endpoint){S.push=cleanPush({...S.push,sub:{endpoint:j.endpoint,keys:j.keys}});change('push')}}catch(e){}}
+// Abo beim Start prüfen (iOS erneuert es manchmal). Nur auf dem Gerät, das die Mitteilungen bekommt,
+// sonst würde ein zweites Gerät ohne eigenes Abo die Mitteilungen abschalten.
+const pushHere=()=>!!S.push.sub&&LS.get('pushEp','')===S.push.sub.endpoint;
+async function refreshSub(){if(!pushHere()||!pushOK())return;try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();
+  if(!pushHere())return;
+  if(!s){S.push.sub=null;LS.del('pushEp');change('push');return}
+  const j=s.toJSON();if(j.endpoint!==S.push.sub.endpoint){S.push=cleanPush({...S.push,sub:{endpoint:j.endpoint,keys:j.keys}});if(S.push.sub)LS.set('pushEp',S.push.sub.endpoint);change('push')}}catch(e){}}
+// Rückmeldung des Zeitplans (sent.json), damit „eingeschaltet“ nicht mehr verspricht als ankommt
+async function pushCheck(){if(!S.push.sub||!connected())return;let d;try{const f=await readFile('sent.json');d=f&&f.data}catch(e){return}
+  const e=$('#oPushInfo');if(!e||!d||typeof d!=='object')return;
+  if(d.err==='schluessel'){e.className='status err';e.textContent='Es kommt noch nichts an: Im Daten-Repo fehlen die beiden Push-Schlüssel (siehe „Push-Schlüssel erzeugen“).'}
+  else if(d.gone===true){e.className='status err';e.textContent='Die Verbindung zum Handy ist abgelaufen. Tippe auf „Mitteilungen neu verbinden“.'}
+  else if(okDate(d.date))e.textContent+=` Zuletzt geprüft: ${dFmt.format(parseDay(d.date))}`}
 
 /* ---------- Gesamt ---------- */
 function renderAll(){renderHead();drawFlat();if(!$('#L-list').hidden)renderList();if(!$('#L-water').hidden)renderWater();if(!$('#L-room').hidden)drawRoom();if(CARD&&!$('#flip').hidden)renderCard()}
@@ -945,7 +1017,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#eSave')){const p=SC.pick,id=SC.edit;const n=$('#eN').value.trim(),l0=int($('#eL0').value,1,5),l1=int($('#eL1').value,1,5),w0=+$('#eW0').value,w1=+$('#eW1').value;
     if(!n){$('#eErr').textContent='Bitte einen Namen eingeben.';return}if(!(w0>=1&&w0<=60&&w1>=1&&w1<=90)){$('#eErr').textContent='Gießabstand: Sommer 1–60, Winter 1–90 Tage.';return}
     if(l0>l1){$('#eErr').textContent='„Mindestens“ darf nicht heller sein als „höchstens“.';return}
-    const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000);
+    const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));if(RID[q.room]){const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000)}
     change('p:'+id);hideLayer('scan');toast('Gespeichert');openCard(id);return}
   if(t.closest('#vOther')){hideLayer('room');SC.step=3;renderScan();return}
   if(t.closest('#vKeep')){if(SC.as)savePlant();return}
@@ -972,12 +1044,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
 // Wischen vom linken Rand = zurück
 let edge=null;addEventListener('touchstart',e=>{const t=e.touches[0];edge=t.clientX<22?{x:t.clientX,y:t.clientY}:null},{passive:true});
 addEventListener('touchend',e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>80&&Math.abs(t.clientY-edge.y)<60)goBack();edge=null},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected()&&!pushing)pullState();checkUpdate()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected())pullState();checkUpdate()}});
 
-addEventListener('online',()=>{if(connected()&&!pushing)pullState()});
+addEventListener('online',()=>{if(connected())pullState()});
 /* ---------- Höhen messen, iPhone-Höhe ---------- */
 function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
-  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',$('#tabbar').getBoundingClientRect().height+'px');
+  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',(innerHeight-$('#tabbar').getBoundingClientRect().top)+'px');
   drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
 addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
@@ -988,6 +1060,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(
   let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||STACK.length)return;reloaded=true;location.reload()})}
 
 /* ---------- Start ---------- */
-fixH();renderAll();tabState();
+if(upgradeCare())saveLocal();
+fixH();renderAll();tabState();sweepPix();
 if(connected())pullState();
 const qp=new URLSearchParams(location.search);if(qp.get('tab')==='water'){renderWater();showLayer('water')}

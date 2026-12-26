@@ -20,6 +20,7 @@ const CARE={
  'spathiphyllum':{n:'Einblatt',l:[1,3],w:[4,7],t:'Lässt die Blätter hängen, wenn sie Wasser braucht.'},
  'chlorophytum':{n:'Grünlilie',l:[2,4],w:[5,10],t:'Robust. Erde leicht feucht halten.'},
  'aloe':{n:'Aloe',l:[4,5],w:[14,28],t:'Sonnig, sehr sparsam gießen.'},
+ 'agave':{n:'Agave',l:[4,5],w:[12,30],t:'Volle Sonne, erst gießen, wenn die Erde ganz trocken ist. Im Winter fast trocken halten.'},
  'cactaceae':{n:'Kaktus',l:[5,5],w:[14,30],t:'Volle Sonne. Im Winter fast trocken halten.'},
  'crassulaceae':{n:'Sukkulente',l:[4,5],w:[10,21],t:'Sonnig, erst gießen, wenn die Erde ganz trocken ist.'},
  'crassula':{n:'Geldbaum',l:[4,5],w:[12,21],t:'Sonnig, sparsam gießen.'},
