@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <!-- CSP: nur tatsächlich genutzte Dienste (auch in RL unten!) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://my-api.plantnet.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://my-api.plantnet.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pflanzenplan</title>
-<meta name="theme-color" content="#0e1016">
+<meta name="theme-color" content="#0b0b0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -15,56 +15,55 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=1">
 <link rel="icon" href="icon-192.png?v=1">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Schrift Rubik (SIL Open Font License) selbst gehostet – kein Aufruf bei Google */
-@font-face{font-family:'Rubik';font-style:normal;font-weight:400 800;font-display:swap;src:url(rubik-latin.woff2) format('woff2')}
-/* ---------- Design-Tokens (wie Binder-App; Akzent Grün) ---------- */
-:root{--bg:#0b0c10;--bar:#0e1016;--ink:#eef0f4;--mute:#9aa1ad;--line:#262a33;--card:#17191f;--field:#151820;--btn:#161922;
-  --acc:#5fd38d;--acc2:#2f9e63;--acct:#15281c;--onacc:#06170d;--red:#e5484d;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark}
+/* Systemschrift, keine nachgeladenen Schriften */
+/* ---------- Design-Tokens („Design 2“ wie in der Binder-App; Akzent Grün) ----------
+   Ebenen trennen sich über Helligkeit: s1 Karten und Gruppen, s2 Knöpfe und Felder, s3 gedrückt. */
+:root{--bg:#0b0b0e;--ink:#f5f5f7;--mute:#a1a1aa;--line:#ffffff14;--s1:#17171c;--s2:#222228;--s3:#2e2e36;--glass:#1c1c22e0;
+  --r1:10px;--r2:14px;--r3:20px;--r4:28px;
+  --acc:#5fd38d;--tint:#5fd38d24;--onacc:#06170d;--red:#ff6b6f;--ok:#46c37b;--sun:#ffcf4a;--water:#4aa3ff;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-body{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+body{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;cursor:pointer}
-input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--s2);border:1px solid transparent;border-radius:var(--r1);padding:10px 12px;width:100%}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background:var(--s2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/18px}
+input[type=search]::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none}
 textarea{font-size:16px;font-family:ui-monospace,Menlo,monospace;resize:none}
 label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
 .err{color:var(--red);font-size:13px;margin-top:4px;min-height:0}
 .hint{color:var(--mute);font-size:13px;max-width:65ch;margin:6px 0}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:-2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.chk.on path,.okmark path{stroke-dashoffset:0}}
 
 /* ---------- Kopf = Kennzahlen ---------- */
-.top{flex:none;position:relative;z-index:35;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
-.pbx{position:relative;height:34px;margin-top:2px;border-radius:12px;background:#1a1d26;box-shadow:inset 0 0 0 1px #2a2e3a,inset 0 2px 6px #0006;overflow:hidden;--p:0%}
-.pbx.full{box-shadow:inset 0 0 0 1px var(--acc),0 0 18px #5fd38d55}
-.pgf{position:absolute;left:0;top:0;bottom:0;width:var(--p);border-radius:12px;background:linear-gradient(90deg,var(--acc2),var(--acc) 70%,#b9f5cf);box-shadow:inset 0 1px 0 #fff6,inset 0 -2px 4px #0002;transition:width .6s cubic-bezier(.2,.8,.2,1)}
-.pgf::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,#ffffff55 50%,transparent 70%);background-size:220% 100%;background-repeat:no-repeat;animation:pgshine 3.2s ease-in-out infinite}
-@keyframes pgshine{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
-.pgt{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:13px;font-weight:500;color:#c9ccd6;white-space:nowrap;pointer-events:none}
-.pgt b{font-size:16px;font-weight:800;color:#fff;margin-right:2px}
-.pgt .pc{font-weight:800;font-size:14px;color:var(--acc)}
-.pgd{color:#062010;clip-path:inset(0 calc(100% - var(--p)) 0 0);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
-.pgd b,.pgd .pc{color:#03130a}
-.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
-.money button{background:#141720;border:1px solid var(--line);border-radius:9px;padding:4px 8px;text-align:left;height:46px;overflow:hidden}
-.money button.on{border-color:var(--acc);background:var(--acct)}
+.top{flex:none;position:relative;z-index:35;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.pgt{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;line-height:22px;color:var(--mute);white-space:nowrap}
+.pgt b{font-size:17px;font-weight:700;color:var(--ink);margin-right:2px}
+.pgt .pc{font-weight:700;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pbx{height:6px;margin-top:4px;border-radius:3px;background:var(--s2);overflow:hidden;--p:0%}
+.pbx.full{box-shadow:0 0 10px #5fd38d66}
+.pgf{display:block;height:100%;width:var(--p);border-radius:3px;background:var(--acc);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.money button{background:var(--s1);border:1px solid transparent;border-radius:var(--r1);padding:4px 8px;text-align:left;height:46px;overflow:hidden}
+.money button.on{border-color:var(--acc);background:var(--tint)}
 .money span{display:block;font-size:11px;line-height:15px;height:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .money b{display:block;font-size:14px;line-height:20px;height:20px;font-weight:700;white-space:nowrap}
 .money b.warn{color:#ffb4a0}.money b.due{color:#9fd0ff}
 
 /* ---------- Knöpfe ---------- */
-.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;font-size:14px;transition:transform .12s}
-.ib:active{transform:scale(.97)}
+.ib{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;height:44px;padding:0 10px;border-radius:var(--r2);border:1px solid transparent;background:var(--s2);font-weight:500;font-size:14px;transition:transform .12s}
+.ib:active{transform:scale(.97);background:var(--s3)}.ib.acc:active{background:var(--acc)}
 .ib svg{width:20px;height:20px;flex:none}
 .ib.acc{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}
 .ib.wide{width:100%}
 .ib.danger{color:var(--red)}
 .ib:disabled{opacity:.55}
-.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#1b1e27;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--s2);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .x svg{width:18px;height:18px}
 .row{display:flex;align-items:center;gap:8px}
 
@@ -72,68 +71,75 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
 main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .cvw{flex:1;position:relative;min-height:0}
 .cvw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);padding:4px 12px 36px}
+.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);padding:4px 12px calc(var(--tbh,88px) + 8px)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .empty{text-align:center;color:var(--mute);padding:28px 16px;max-width:65ch;margin:0 auto;font-size:14px}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 
 /* ---------- Ebenen zwischen Kopf und Tab-Leiste ---------- */
-.layer{position:fixed;left:0;right:0;top:var(--hdr,120px);bottom:var(--tbh,70px);z-index:30;background:var(--bg);display:flex;flex-direction:column;clip-path:circle(150% at var(--ox,50%) var(--oy,100%));transition:clip-path .38s cubic-bezier(.3,.7,.2,1)}
+.layer{position:fixed;left:0;right:0;top:var(--hdr,120px);bottom:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;clip-path:circle(150% at var(--ox,50%) var(--oy,100%));transition:clip-path .38s cubic-bezier(.3,.7,.2,1)}
 .layer.enter{clip-path:circle(0 at var(--ox,50%) var(--oy,100%))}
 .layer .lh{flex:none;display:flex;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
-.layer .lh h2{flex:1;margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) 60px max(12px,env(safe-area-inset-left))}
+.layer .lh h2{flex:1;margin:0;font-size:26px;line-height:44px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer .lb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 24px) max(12px,env(safe-area-inset-left))}
 .layer .lb>*{max-width:760px;margin-left:auto;margin-right:auto}
+.layer .lb>input,.layer .lb>select,.layer .lb>textarea{display:block}
+.layer .lb>.scw{max-width:420px}
+.layer:has(>.foot:not([hidden])) .lb{padding-bottom:16px}
 .sum{font-size:12px;color:var(--mute);margin:4px 0}
-.srow{display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}
+.srow{width:100%;max-width:784px;margin:0 auto;display:flex;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}
 .srow input{flex:1}.srow select{width:auto;flex:none}
 
+/* Verlauf hinter der schwebenden Leiste, damit Text dort nicht durchscheint */
+.layer:not(#L-room):not(:has(>.foot:not([hidden])))::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--tbh,88px);background:linear-gradient(transparent,var(--bg) 75%);pointer-events:none}
+
 /* ---------- Listenzeile ---------- */
-.li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #1d2029;width:100%}
+.li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);width:100%}
 .li .t{flex:1;border:0;background:none;padding:0;text-align:left;min-height:44px;display:flex;flex-direction:column;justify-content:center}
-.li .t b{display:block;font-weight:500;font-size:14px}
-.li .t span{display:block;font-size:12px;color:var(--mute)}
+.li .t b{display:block;font-weight:600;font-size:15px}
+.li .t>span{display:block;font-size:12.5px;color:var(--mute)}
+.li .t>.rb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}.li .rb .badge{margin:0}
 .li .p{font-weight:700;font-size:13px;white-space:nowrap;text-align:right}
-.thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:#1a1d26;display:flex;align-items:center;justify-content:center;color:var(--acc);border:0;padding:0}
+.thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--s2);display:flex;align-items:center;justify-content:center;color:var(--acc);border:0;padding:0}
 .thumb svg{width:22px;height:22px}
 .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-top:2px}
 .b-ok{background:#1f3d2b;color:#7ee2a6}.b-mid{background:#3a3014;color:#ffd77a}.b-bad{background:#3d1f22;color:#ffb4a0}.b-n{background:#2a2d36;color:#c6cad3}.b-w{background:#162a40;color:#9fd0ff}
 .chip{display:inline-block;font-size:12px;background:#ffffff12;border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
 /* Abhaken: runder Haken */
-.chk{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #3a3f4b;background:#12141b;flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.chk{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #55555f;background:transparent;flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
 .chk::before{content:"";position:absolute;inset:-7px}
 .chk svg{width:18px;height:18px}
 .chk.on{border-color:var(--acc);background:var(--acc);color:var(--onacc);animation:pop .35s}
 .chk.on path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .3s .05s ease-out forwards}
 @keyframes pop{40%{transform:scale(1.28)}100%{transform:none}}
 @keyframes draw{to{stroke-dashoffset:0}}
-.grp{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.5px}
-.totop{position:absolute;right:14px;bottom:16px;z-index:5;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff30;background:#232733ee;color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
+.grp{font-size:13px;font-weight:700;color:var(--mute);margin:16px 0 2px}
+.totop{position:absolute;right:14px;bottom:calc(var(--tbh,88px) + 12px);z-index:5;width:46px;height:46px;border-radius:50%;border:0;background:var(--s3);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 6px 18px #0008}
 .totop.on{opacity:1;pointer-events:auto}.totop svg{width:22px;height:22px}
 
 /* ---------- Raumansicht / Simulation ---------- */
 .rcv{position:relative;flex:1 1 auto;min-height:170px}
 .rcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.simbar{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--bar)}
+.simbar{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 8px) max(12px,env(safe-area-inset-left));background:var(--s1)}
 .simbar>*{max-width:760px;margin-left:auto;margin-right:auto}
-.seg{display:flex;gap:6px}
-.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--btn);font-size:14px;font-weight:500;padding:0 6px}
-.seg button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:var(--r2);background:var(--s2)}
+.seg button{flex:1;min-height:44px;border-radius:11px;border:1px solid transparent;background:none;font-size:14px;font-weight:500;padding:0 2px;white-space:nowrap}
+.seg button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
 .seg button.on::before{content:"✓ "}
 .trow{display:flex;align-items:center;gap:10px;margin-top:4px}
 .trow input[type=range]{flex:1;padding:0;border:0;background:none;height:44px;accent-color:var(--sun)}
 .trow .tm{font-weight:700;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
-.rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:8px;margin:0;font-size:19px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
+.rtitle{position:absolute;left:max(12px,env(safe-area-inset-left));top:6px;margin:0;font-size:22px;line-height:28px;letter-spacing:-.02em;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 .rx{position:absolute;right:max(12px,env(safe-area-inset-right));top:6px}
 .rinfo{position:absolute;left:max(12px,env(safe-area-inset-left));top:34px;font-size:12px;color:#c6cad3;background:#0b0c10cc;border-radius:8px;padding:3px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 70px)}
-.rhint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:13px;background:#15281cee;color:var(--acc);border:1px solid #2f6b47;border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
+.rhint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:13px;background:#1c1c22e6;color:var(--ink);border-radius:20px;padding:5px 12px;pointer-events:none;white-space:nowrap}
 .vacts{display:flex;gap:8px;margin-top:8px}.vacts .ib{flex:1}
 #L-room:has(#roomFoot:not([hidden])) .simbar{padding-bottom:8px}
 #roomFoot{flex:none}
 .verdict .kv{font-size:13px;margin:6px 0 0}.verdict .hint{font-size:13px}
 #heatBtn[aria-pressed=true]{border-color:var(--sun);color:var(--sun);background:#2a2412}
 .simbar .seg+.seg{margin-top:6px}
-.verdict{border-radius:14px;border:1px solid var(--line);background:var(--card);padding:10px 12px;margin-top:6px}
+.verdict{border-radius:var(--r2);border:1px solid transparent;background:var(--s2);padding:10px 12px;margin-top:6px}
 .verdict h3{margin:0;font-size:16px;flex:1}
 .vh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .vi{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none}
@@ -141,15 +147,14 @@ main{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column
 .verdict.ok .vi{background:var(--acc);color:var(--onacc)}.verdict.bad .vi{background:#ff7a66;color:#2a0d08}
 .vsun{font-size:13px;color:var(--sun);font-weight:700;white-space:nowrap}
 .vs{font-size:14px;color:#c9cdd5;line-height:1.4}
-details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;font-size:13px;color:var(--mute)}details.vd[open]{padding-bottom:0}.vd summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--acc);list-style:none;background:none;border:0;padding:0;font-size:14px}.vd summary::-webkit-details-marker{display:none}.vd[open] summary{color:var(--mute)}
+details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;font-size:13px;color:var(--mute)}details.vd[open]{padding-bottom:0}.vd summary{cursor:pointer;min-height:44px;display:flex;justify-content:flex-start;align-items:center;color:var(--acc);list-style:none;background:none;border:0;padding:0;font-size:14px}.vd summary::-webkit-details-marker{display:none}.vd[open] summary{color:var(--mute)}
 .vsug{font-size:14px;margin-top:8px}
-.verdict.ok{border-color:#2f6b47}.verdict.bad{border-color:#7a3a33}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:8px 0}
 .kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:500}
 
 /* ---------- Scan ---------- */
 .campre{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 8px;text-align:center}
-.campre .ico{width:84px;height:84px;border-radius:50%;background:var(--acct);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.campre .ico{width:84px;height:84px;border-radius:50%;background:var(--tint);color:var(--acc);display:flex;align-items:center;justify-content:center}
 .campre .ico svg{width:42px;height:42px}
 .campre p{margin:0;max-width:34ch;color:var(--mute);font-size:14px;line-height:1.45}
 .campre .ib{width:100%;max-width:340px}
@@ -158,12 +163,12 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .prev{width:100%;max-width:340px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;margin:0 auto}
 .prev.sm{max-width:420px;aspect-ratio:16/9;margin-bottom:8px}
 .scw{max-width:420px;margin:0 auto}
-.shot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#12141b;border:1.5px dashed #2f3542;color:var(--mute);padding:0;font:inherit;margin:0 0 10px}
+.shot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:var(--s1);border:0;color:var(--mute);padding:0;font:inherit;margin:0 0 10px}
 .shot.has{border:0}
 .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .shot .ph0{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;font-size:14px;line-height:1.4}
 .shot .ph0 b{color:var(--ink);font-size:17px}
-.shot .ico{width:76px;height:76px;border-radius:50%;background:var(--acct);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.shot .ico{width:76px;height:76px;border-radius:50%;background:var(--tint);color:var(--acc);display:flex;align-items:center;justify-content:center}
 .shot .ico svg{width:38px;height:38px}
 .shot .chg{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:6px;background:#0b0c10d9;color:var(--ink);border-radius:20px;padding:7px 12px;font-size:13px}
 .shot .chg svg{width:16px;height:16px}
@@ -172,23 +177,23 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .phrow{display:flex;gap:12px;align-items:center;margin:2px 0 12px}
 .phs{width:84px;height:84px;border-radius:14px;object-fit:cover;flex:none}
 .orgs{display:flex;flex-direction:column;gap:8px}
-.org{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--btn);text-align:left;font:inherit;color:var(--ink)}
-.org .oi{width:40px;height:40px;border-radius:10px;background:#1a1e26;color:var(--mute);display:flex;align-items:center;justify-content:center;flex:none}   /* Kasten 14, Abstand 10 → 10 (Minimum 7) */
+.org{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border:1px solid transparent;border-radius:var(--r2);background:var(--s1);text-align:left;font:inherit;color:var(--ink)}
+.org .oi{width:40px;height:40px;border-radius:10px;background:var(--s2);color:var(--mute);display:flex;align-items:center;justify-content:center;flex:none}   /* Kasten 14, Abstand 10 → 10 (Minimum 7) */
 .org .oi svg{width:22px;height:22px}
 .org .ot{flex:1;display:flex;flex-direction:column;gap:2px}.org .ot b{font-size:16px}.org .ot small{font-size:13px;color:var(--mute)}
-.org .ock{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
+.org .ock{width:24px;height:24px;border-radius:50%;border:2px solid #55555f;display:flex;align-items:center;justify-content:center;flex:none;color:transparent}
 .org .ock svg{width:14px;height:14px}
-.org.on{border-color:var(--acc);background:var(--acct)}.org.on .oi{color:var(--acc)}.org.on .ock{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.org.on{border-color:var(--acc);background:var(--tint)}.org.on .oi{color:var(--acc)}.org.on .ock{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .fcol{flex:1;display:flex;flex-direction:column;gap:6px}
 .why{font-size:13px;color:var(--mute);text-align:center}
 .spin{width:22px;height:22px;border:3px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 .rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.rooms button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-weight:500;text-align:left;padding:8px 12px}
+.rooms button{min-height:56px;border-radius:var(--r2);border:1px solid transparent;background:var(--s1);font-weight:500;text-align:left;padding:8px 12px}
 .rooms button small{display:block;color:var(--mute);font-size:12px;font-weight:400}
-.rooms button.on{border-color:var(--acc);background:var(--acct);color:var(--acc)}
-.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) 36px max(12px,env(safe-area-inset-left));background:var(--bar);border-top:1px solid var(--line);display:flex;gap:8px}
-.foot>.ib.acc{flex:1}
+.rooms button.on{border-color:var(--acc);background:var(--tint);color:var(--acc)}
+.foot{flex:none;padding:8px max(12px,env(safe-area-inset-right)) calc(var(--tbh,88px) + 8px) max(12px,env(safe-area-inset-left));background:var(--s1);display:flex;justify-content:center;gap:8px}
+.foot>.ib.acc,.foot>.fcol{flex:1;max-width:560px}
 .okmark{width:84px;height:84px;margin:10px auto;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;animation:pop .5s .2s}
 .okmark svg{width:44px;height:44px}.okmark path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .4s ease-out forwards}
 
@@ -198,10 +203,10 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .flip{position:fixed;z-index:51;perspective:1400px;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:0 0}
 .flip .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
 .flip.turned .in{transform:rotateY(180deg)}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:var(--r3);overflow:hidden;background:var(--s1);border:1px solid transparent}
 .face.back{transform:rotateY(180deg);border:2px solid var(--acc);overflow:auto;padding:16px}
 .face.front{display:flex;flex-direction:column}
-.face.front .ph{flex:1;min-height:0;background:#12141b center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#2f6b47}
+.face.front .ph{flex:1;min-height:0;background:var(--s2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#2f6b47}
 .face.front .ph svg{width:96px;height:96px}
 .face.front .cap{padding:12px 14px}
 .face.front .cap b{display:block;font-size:20px;font-weight:800}
@@ -210,16 +215,16 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .face.back h3{margin:0;font-size:22px;font-weight:800}
 .face.back .sub{color:var(--acc);font-size:14px;margin-bottom:6px}
 .boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
-.boxes div{background:#12141b;border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.boxes div{background:var(--s2);border-radius:var(--r1);padding:6px 8px}
 .boxes span{display:block;font-size:11px;color:var(--mute)}.boxes b{font-size:15px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.dz{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
 .fhint{position:fixed;z-index:52;left:50%;transform:translate(-50%,6px);padding:9px 16px;border-radius:14px;background:rgba(60,64,74,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);color:#e3e6ec;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}
 .fhint.on{opacity:1;transform:translate(-50%,0)}
-.pick{position:fixed;z-index:45;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;max-height:55vh;overflow:auto}
+.pick{position:fixed;z-index:45;background:var(--s1);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;max-height:55vh;overflow:auto}
 .pick .pt{font-size:12px;color:var(--mute);padding:6px 8px 4px}
 .pick .pi{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 6px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;color:var(--ink)}
-.pick .pi:active{background:#1c2029}
+.pick .pi:active{background:var(--s3)}
 .pick .pi span{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pick .pi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pick .pi .thumb{border-radius:50%}        /* Kasten 16, Abstand 6 → Eintrag 10 */
@@ -229,11 +234,13 @@ details.vd{margin:6px 0 0;padding:0;border:0;background:none;border-radius:0;fon
 .hold.ing::after{transform:scaleX(1);transition:transform 1s linear}
 
 /* ---------- Optionen ---------- */
-.opt h3{font-size:15px;margin:18px 0 4px}
-.status{font-size:13px;border-radius:10px;padding:8px 10px;background:#141720;border:1px solid var(--line);margin:6px 0}
-.status.ok{border-color:#2f6b47;color:#7ee2a6}.status.err{border-color:#7a3a33;color:#ffb4a0}
-details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0;background:#10121a}
-details summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}
+.layer .opt>*{max-width:680px}
+.opt h3{font-size:14px;font-weight:600;color:var(--mute);margin:22px auto 6px}
+.status{font-size:14px;border-radius:var(--r2);padding:10px 14px;background:var(--s1);margin:6px 0}
+.status.ok{color:#7ee2a6}.status.err{background:#3d1f22;color:#ffb4a0}
+details{border-radius:var(--r3);padding:0 14px;margin:10px 0;background:var(--s1)}
+details summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:500;cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
+.opt summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 10px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}.opt details[open]>summary::after{transform:rotate(225deg);margin-top:4px}
 details[open]{padding-bottom:12px}
 ol.st{padding-left:20px;margin:6px 0;font-size:14px}ol.st li{margin:4px 0}
 .sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
@@ -241,50 +248,54 @@ ol.st{padding-left:20px;margin:6px 0;font-size:14px}ol.st li{margin:4px 0}
 .sync.ok i{background:var(--ok)}.sync.err i{background:var(--red)}.sync.busy i{background:var(--acc)}
 
 /* ---------- Tab-Leiste ---------- */
-.tabbar{flex:none;position:relative;z-index:46;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bar);border-top:1px solid var(--line);padding:2px max(4px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
-.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:none;color:var(--mute);padding:4px 0;border-radius:12px}
+.tabbar{position:fixed;z-index:46;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;height:64px;padding:0 6px;border-radius:32px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:none;color:var(--mute);padding:4px 0;border-radius:26px;position:relative}
 .tb svg{width:24px;height:24px;transition:transform .25s,filter .25s,color .2s}
 .tb small{font-size:11px;line-height:1;font-weight:500}
 .tb.on{color:var(--acc)}
 .tb.on svg{animation:tbin .28s ease-out}
 @keyframes tbin{0%{filter:blur(2px);transform:scale(.85)}100%{filter:none;transform:none}}
 .tb:active{transform:scale(.94)}
-.tb.tbscan{position:relative}
-.tb.tbscan .sc{width:62px;height:62px;margin-top:-26px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px var(--bar),0 8px 22px #0009;transition:transform .15s}
-.tb.tbscan .sc svg{width:30px;height:30px}
-.tb.tbscan small{color:var(--ink);font-weight:600}
+.tb.tbscan .sc{width:54px;height:54px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.tb.tbscan .sc svg{width:28px;height:28px}
 .tb.tbscan:active .sc{transform:scale(.93)}
-.tabbar .tbi{position:absolute;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--acc);left:var(--l,0);right:var(--r,100%);transition:left .32s cubic-bezier(.3,.7,.2,1),right .32s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
+.tabbar .tbi{position:absolute;top:6px;bottom:6px;border-radius:26px;background:#ffffff14;left:var(--l,0);right:var(--r,100%);transition:left .32s cubic-bezier(.3,.7,.2,1),right .32s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
 .tabbar .tbi.to-r{transition-delay:.06s,0s,0s}.tabbar .tbi.to-l{transition-delay:0s,.06s,0s}
 
 /* ---------- Toast (hell, über der Tab-Leiste) ---------- */
-.toast{position:fixed;left:50%;bottom:calc(var(--tbh,70px) + 78px);transform:translate(-50%,20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;max-width:90vw;text-align:center;pointer-events:none;display:flex;align-items:center}
-.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast .ta{margin-left:10px;background:none;border:0;color:#1d6b3f;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px}
+.toast{position:fixed;left:12px;right:12px;width:fit-content;max-width:min(480px,calc(100vw - 24px));margin:0 auto;bottom:calc(var(--tbh,88px) + 10px);transform:translateY(20px);background:#f4f5f7;color:#111;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;opacity:0;transition:.3s;z-index:90;pointer-events:none;display:flex;align-items:center;gap:12px}
+.toast.on{opacity:1;transform:none;pointer-events:auto}
+.toast .ta{flex:none;white-space:nowrap;margin:-6px 0;background:none;border:0;color:#1d6b3f;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px}
+/* Steht unten ein Knopf (Fußleiste), sitzt der Hinweis darüber */
+body:has(.layer:not([hidden])>.foot:not([hidden])) .toast{bottom:calc(var(--tbh,88px) + 70px)}
+
+/* ---------- Niedrige Bildschirme: Raumansicht nutzt auch den Kopf ---------- */
+@media (max-height:740px){
+  #L-room{top:0;z-index:40!important}
+  #L-room .rtitle{top:calc(6px + env(safe-area-inset-top))}#L-room .rinfo{top:calc(34px + env(safe-area-inset-top))}#L-room .rx{top:calc(6px + env(safe-area-inset-top))}
+}
 
 /* ---------- PC ---------- */
 @media (min-width:900px){
   .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:24px;align-items:end}
   .money{margin-top:0}
-  .opt{max-width:680px}
 }
 
 /* ---------- Verschachtelte Ecken (konzentrischer Radius) ----------
    innen = außen − Rahmen − Abstand; nie unter außen/2; Kreise bleiben rund. */
-.verdict .ib{border-radius:7px}        /* Kasten 14, Rahmen 1 + Abstand 12 → 7 (Minimum) */
-.face.back .boxes div{border-radius:9px} /* Karte 18, Rahmen 2 + Abstand 16 → 0 → Minimum 9 */
-details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 → 0 → Minimum 6 */
-.money button{border-radius:9px}       /* frei im Kopf, eigener Radius */
-.pgf{border-radius:12px}               /* füllt .pbx 12 ohne Abstand → 12 */
+.verdict .ib{border-radius:7px;background:var(--s3)} /* Kasten 14, Rahmen 1 + Abstand 12 → 7 (Minimum) */
+.verdict .ib.acc{background:var(--acc)}
+.face.back .boxes div{border-radius:10px} /* Karte 20, Rahmen 2 + Abstand 16 → 2 → Minimum 10 */
+.seg button{border-radius:11px}          /* Fläche 14, Abstand 3 → 11 */
+details .ib,details input,details select,details textarea{border-radius:10px} /* Gruppe 20, Abstand 14 → 6 → Minimum 10 */
 </style>
 </head>
 <body>
 
 <header class="top" id="hdr">
-  <div class="pbx" id="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Heute versorgte Pflanzen">
-    <i class="pgf"></i>
+  <div>
     <div class="pgt"><span><b id="cnt">0</b> von <span id="tot">0</span> Pflanzen versorgt</span><span class="pc" id="pct">–</span></div>
-    <div class="pgt pgd" id="pgDark" aria-hidden="true"></div>
+    <div class="pbx" id="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Heute versorgte Pflanzen"><i class="pgf"></i></div>
   </div>
   <div class="money">
     <button data-lv="all"><span>Pflanzen</span><b id="kAll">0</b></button>
@@ -295,7 +306,7 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
 
 <main id="main">
   <div class="cvw" id="flatW"><canvas id="flat" aria-label="Draufsicht der Wohnung. Tippe auf einen Raum."></canvas></div>
-  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf „Scannen“, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
+  <div class="empty" id="empty" hidden><b>Noch keine Pflanzen</b>Tippe unten auf den grünen Knopf, fotografiere eine Pflanze und lege sie an ihrem Platz an. Oder tippe auf einen Raum, um die Sonne dort zu sehen.</div>
   <div class="legend"><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #5fd38d"></i>Standort passt</span><span><i style="background:#1d4a31;box-shadow:0 0 0 2px #ff7a66"></i>ungünstig</span><span><i style="background:var(--water);border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></i>heute gießen</span><span><i style="background:#6db7ff;border-radius:2px;height:4px"></i>Fenster</span></div>
 </main>
 
@@ -318,7 +329,7 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
 
 <!-- Ebene: Pflanzenliste -->
 <section class="layer" id="L-list" hidden>
-  <div class="srow"><input id="q" type="search" maxlength="60" placeholder="Pflanze oder Raum suchen" aria-label="Suchen" autocomplete="off"><select id="sort" aria-label="Sortieren"><option value="due">Nach Gießen</option><option value="name">Nach Name</option><option value="room">Nach Raum</option></select></div>
+  <div class="srow"><input id="q" type="search" maxlength="60" placeholder="Suchen" aria-label="Suchen" autocomplete="off"><select id="sort" aria-label="Sortieren"><option value="due">Nach Gießen</option><option value="name">Nach Name</option><option value="room">Nach Raum</option></select></div>
   <div class="lb" id="lvBody"><div class="sum" id="lvSum"></div><div id="lvList"></div></div>
   <button class="totop" data-top aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
 </section>
@@ -356,7 +367,7 @@ details .ib{border-radius:6px}          /* Details 12, Rahmen 1 + Abstand 12 →
   <i class="tbi" aria-hidden="true"></i>
   <button class="tb on" id="tHome" aria-label="Wohnung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v7H3M12 15v5M16 11h5"/></svg><small>Wohnung</small></button>
   <button class="tb" id="tList" aria-label="Pflanzenliste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg><small>Pflanzen</small></button>
-  <button class="tb tbscan" id="tScan" aria-label="Pflanze scannen"><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M12 17v-4M12 13c0-2.5 2-4.5 5-4.5 0 2.5-2 4.5-5 4.5zM12 14c0-2-1.6-3.6-4-3.6 0 2 1.6 3.6 4 3.6z"/></svg></span><small>Scannen</small></button>
+  <button class="tb tbscan" id="tScan" aria-label="Pflanze scannen"><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M12 17v-4M12 13c0-2.5 2-4.5 5-4.5 0 2.5-2 4.5-5 4.5zM12 14c0-2-1.6-3.6-4-3.6 0 2 1.6 3.6 4 3.6z"/></svg></span></button>
   <button class="tb" id="tWater" aria-label="Gießplan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><small>Gießplan</small></button>
   <button class="tb" id="tOpts" aria-label="Optionen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><small>Optionen</small></button>
 </nav>
@@ -489,6 +500,7 @@ const CARE={
  'spathiphyllum':{n:'Einblatt',l:[1,3],w:[4,7],t:'Lässt die Blätter hängen, wenn sie Wasser braucht.'},
  'chlorophytum':{n:'Grünlilie',l:[2,4],w:[5,10],t:'Robust. Erde leicht feucht halten.'},
  'aloe':{n:'Aloe',l:[4,5],w:[14,28],t:'Sonnig, sehr sparsam gießen.'},
+ 'agave':{n:'Agave',l:[4,5],w:[12,30],t:'Volle Sonne, erst gießen, wenn die Erde ganz trocken ist. Im Winter fast trocken halten.'},
  'cactaceae':{n:'Kaktus',l:[5,5],w:[14,30],t:'Volle Sonne. Im Winter fast trocken halten.'},
  'crassulaceae':{n:'Sukkulente',l:[4,5],w:[10,21],t:'Sonnig, erst gießen, wenn die Erde ganz trocken ist.'},
  'crassula':{n:'Geldbaum',l:[4,5],w:[12,21],t:'Sonnig, sparsam gießen.'},
@@ -601,6 +613,11 @@ const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
   flower:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5C12 4 9 3 9 5.5S12 7.5 12 7.5zM12 7.5c0-3.5 3-4.5 3-2S12 7.5 12 7.5zM14.5 10c3.5 0 4.5 3 2 3s-2-3-2-3zM9.5 10c-3.5 0-4.5 3-2 3s2-3 2-3zM12 12.5V21M12 17c-2 0-3.5-1-4-2.5M12 18.5c2 0 3.5-1 4-2.5"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
 
+// Kennung eines Vorschaubilds (nicht kryptografisch): gleicher Inhalt = gleiche Datei im Daten-Repo
+function imgHash(u){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<u.length;i++){const c=u.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+  return (b>>>0).toString(16).padStart(8,'0')+(a>>>0).toString(16).padStart(8,'0')}
+
 /* ---------- Daten bereinigen: ALLES von außen läuft hier durch ---------- */
 const LV=v=>int(v,1,5);
 function cleanP(x){
@@ -612,13 +629,15 @@ function cleanP(x){
     t:str(x.t,300),note:str(x.note,300),last:okDate(x.last),add:okDate(x.add),img:okImg(x.img)?x.img:'',
     ok:['ok','dunkel','hell'].includes(x.ok)?x.ok:'',sunH:num(x.sunH,0,24,1),lux:int(x.lux,0,200000)};
   if(p.l[0]>p.l[1])p.l=[p.l[1],p.l[0]];
+  p.ih=p.img?imgHash(p.img):/^[0-9a-f]{16}$/.test(x.ih)?x.ih:'';
   return p;
 }
 const okEndpoint=u=>typeof u==='string'&&u.length<800&&/^https:\/\/[a-z0-9.-]+\.(push\.apple\.com|googleapis\.com|mozilla\.com|windows\.com|mozaws\.net)\//i.test(u);
 const okB64u=(s,min,max)=>typeof s==='string'&&s.length>=min&&s.length<=max&&/^[A-Za-z0-9_\-=]+$/.test(s);
 function cleanPush(x){
-  const o={sub:null,pub:'',subPub:'',hour:9};if(!x||typeof x!=='object')return o;
-  if(x.sub&&okEndpoint(x.sub.endpoint)&&x.sub.keys&&okB64u(x.sub.keys.p256dh,40,200)&&okB64u(x.sub.keys.auth,8,60))
+  const o={on:false,sub:null,pub:'',subPub:'',hour:9};if(!x||typeof x!=='object')return o;
+  o.on=x.on===true; // ohne ausdrückliches Einschalten bleibt alles aus
+  if(o.on&&x.sub&&okEndpoint(x.sub.endpoint)&&x.sub.keys&&okB64u(x.sub.keys.p256dh,40,200)&&okB64u(x.sub.keys.auth,8,60))
     o.sub={endpoint:x.sub.endpoint,keys:{p256dh:x.sub.keys.p256dh,auth:x.sub.keys.auth}};
   if(okB64u(x.pub,80,100))o.pub=x.pub;
   if(okB64u(x.subPub,80,100))o.subPub=x.subPub;
@@ -638,8 +657,16 @@ let S=cleanS(LS.get('state',{}));
 let CFG=LS.get('cfg',{}); // {user,repo,tok,pnKey} – Schlüssel nur lokal, nie in Sicherung/Sync
 let dirty=new Set(LS.get('dirty',[]));
 let sha=null;
+const rev={};function mark(k){dirty.add(k);rev[k]=(rev[k]||0)+1} // offen, bis genau dieser Stand hochgeladen ist
 function saveLocal(){LS.set('state',S);LS.set('dirty',[...dirty])}
-function change(key){dirty.add(key);saveLocal();renderAll();schedulePush()}
+function change(key){mark(key);saveLocal();renderAll();schedulePush()}
+
+// Pflanzen, die beim Anlegen nur Standardwerte bekamen, übernehmen neue Einträge der Pflegetabelle.
+// Von Hand geänderte Werte bleiben unberührt.
+function upgradeCare(){let n=0;for(const [id,p] of Object.entries(S.plants)){
+  if(p.t!==CARE_DEF.t||String(p.l)!==String(CARE_DEF.l)||String(p.w)!==String(CARE_DEF.w))continue;
+  const c=careFor(p.sci,p.gen,p.fam);if(!c)continue;p.l=[...c.l];p.w=[...c.w];p.t=c.t;
+  if(RID[p.room])p.ok=assess(p.room,p.x,p.y,p.h,p.l).ok;mark('p:'+id);n++}return n}
 
 /* ---------- Gießlogik (identisch im GitHub-Job send.mjs) ---------- */
 const summer=d=>{const m=(d||new Date()).getMonth()+1;return m>=4&&m<=9};
@@ -655,9 +682,10 @@ const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{
 const connected=()=>okUser(CFG.user)&&okRepo(CFG.repo)&&okTok(CFG.tok);
 let syncState={cls:'',txt:'Nur lokal'};
 function syncUI(cls,txt){syncState={cls,txt};const e=$('#oSync');if(e){e.className='sync '+(cls||'');e.lastElementChild.textContent=txt}}
+const zeitlimit=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
 function ghErr(s){return s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden':'GitHub-Fehler '+s}
 async function gh(path,opt={}){
-  const r=await fetch(`https://api.github.com/repos/${CFG.user}/${CFG.repo}${path}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+CFG.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}});
+  let r;try{r=await fetch(`https://api.github.com/repos/${CFG.user}/${CFG.repo}${path}`,{cache:'no-store',signal:zeitlimit(45000),...opt,headers:{Authorization:'Bearer '+CFG.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}})}catch(e){throw new Error('keine Verbindung zu GitHub')}
   let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j};
 }
 const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
@@ -668,7 +696,9 @@ async function ensureBranch(){
   if(!ref.ok)throw Object.assign(new Error('Repository ist leer – bitte mit README anlegen'),{status:ref.status});
   await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+BR,sha:ref.j.object.sha})});
 }
-async function readFile(n){const r=await gh(`/contents/${n}?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error(ghErr(r.status)),{status:r.status});return{sha:r.j.sha,data:JSON.parse(b64d(r.j.content))}}
+async function readFile(n){const r=await gh(`/contents/${n}?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error(ghErr(r.status)),{status:r.status});let c=r.j.content;
+  if(!c){const b=await gh('/git/blobs/'+r.j.sha);if(!b.ok)throw Object.assign(new Error(ghErr(b.status)),{status:b.status});c=b.j.content} // über 1 MB kommt der Inhalt nur so
+  return{sha:r.j.sha,data:JSON.parse(b64d(c))}}
 async function writeFile(n,data,prev,msg){const r=await gh(`/contents/${n}`,{method:'PUT',body:JSON.stringify({message:msg,branch:BR,content:b64e(JSON.stringify(data)),...(prev?{sha:prev}:{})})});if(r.ok)return r.j.content.sha;throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
 function merge(remote){
   const m=cleanS(remote);
@@ -676,29 +706,57 @@ function merge(remote){
     if(k==='push')m.push=S.push;
     else if(k.startsWith('p:')){const id=k.slice(2);if(S.plants[id])m.plants[id]=S.plants[id];else delete m.plants[id]}
   }
-  S=m;
+  // Vorschaubilder stehen nicht in state.json: vorhandene behalten, fehlende holt loadPhotos
+  for(const [id,p] of Object.entries(m.plants)){const o=S.plants[id];if(!p.img&&o&&o.img&&(!p.ih||p.ih===o.ih)){p.img=o.img;p.ih=o.ih}}
+  S=m;upgradeCare();
 }
-let pushT=null,pushing=false,again=false;
+// Vorschaubilder liegen einzeln unter fotos/<Kennung>.jpg. So bleibt state.json klein
+// (GitHub liefert Dateien über 1 MB nicht mehr mit Inhalt aus) und Abhaken lädt keine Bilder hoch.
+let photoUp=new Set(LS.get('fotos',[]));
+async function savePhotos(){
+  for(const p of Object.values(S.plants)){if(!p.img||photoUp.has(p.ih))continue;
+    for(let t=0;;t++){const r=await gh(`/contents/fotos/${p.ih}.jpg`,{method:'PUT',body:JSON.stringify({message:'Vorschaubild',branch:BR,content:p.img.split(',')[1]})});
+      if(r.ok||r.status===422)break; // 422: Datei gibt es schon
+      if(r.status!==409||t===2)throw Object.assign(new Error(ghErr(r.status)),{status:r.status})}
+    photoUp.add(p.ih);LS.set('fotos',[...photoUp])}
+}
+async function loadPhotos(){
+  let n=0;
+  for(const [id,p] of Object.entries(S.plants)){if(p.img||!p.ih)continue;
+    const r=await gh(`/contents/fotos/${p.ih}.jpg?ref=${BR}`);if(!r.ok||!r.j||!r.j.content)continue;
+    const u='data:image/jpeg;base64,'+r.j.content.replace(/\s/g,''),q=S.plants[id];
+    if(okImg(u)&&q&&!q.img&&q.ih===imgHash(u)){q.img=u;photoUp.add(q.ih);n++}}
+  if(n){LS.set('fotos',[...photoUp]);saveLocal();renderAll()}
+}
+const forSync=()=>({...S,plants:Object.fromEntries(Object.entries(S.plants).map(([id,{img,...p}])=>[id,p])),at:new Date().toISOString()});
+// Laden und Speichern laufen immer nacheinander, sonst überschreibt ein alter Stand den neuen
+let job=Promise.resolve(),pulling=false,pushT=null;
+const nacheinander=f=>job=job.then(f,f);
 function schedulePush(){if(!connected()){syncUI('','Nur lokal');return}syncUI('busy','Ungespeichert …');clearTimeout(pushT);pushT=setTimeout(pushState,1500)}
-async function pullState(){
+function pushState(){return nacheinander(doPush)}
+function pullState(){if(!connected()||pulling)return job;pulling=true;return nacheinander(doPull).finally(()=>{pulling=false})}
+async function doPull(){
   if(!connected())return;syncUI('busy','Lade …');
   try{await ensureBranch();const f=await readFile('state.json');
-    if(f){sha=f.sha;merge(f.data);saveLocal();renderAll()}else{Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push')}
-    if(dirty.size)await pushState();else syncUI('ok','Synchronisiert');
-  }catch(e){syncUI('err',e.message)}
+    if(f){sha=f.sha;merge(f.data);saveLocal();renderAll();await loadPhotos()}else{Object.keys(S.plants).forEach(id=>mark('p:'+id));mark('push')}
+  }catch(e){syncUI('err',e.message);return}
+  if(dirty.size)await doPush();else syncUI('ok','Synchronisiert');
 }
-async function pushState(){
-  if(!connected())return;if(pushing){again=true;return}
-  pushing=true;const sending=new Set(dirty);dirty.clear();saveLocal();syncUI('busy','Speichere …');
+async function doPush(){
+  if(!connected()||!dirty.size)return;syncUI('busy','Speichere …');
   try{
+    await savePhotos();
     for(let t=0;t<3;t++){
-      try{sha=await writeFile('state.json',{...S,at:new Date().toISOString()},sha,'Pflanzen aktualisiert');syncUI('ok','Synchronisiert');break}
+      const sent=[...dirty].map(k=>[k,rev[k]]);
+      try{sha=await writeFile('state.json',forSync(),sha,'Pflanzen aktualisiert')}
       catch(e){if(e.status!==409&&e.status!==422||t===2)throw e;
-        sending.forEach(k=>dirty.add(k));const f=await readFile('state.json');sha=f?f.sha:null;if(f){merge(f.data);renderAll()}
-        dirty.forEach(k=>sending.add(k));dirty.clear()}
+        const f=await readFile('state.json');sha=f?f.sha:null;if(f){merge(f.data);saveLocal();renderAll()}continue}
+      // Erst jetzt gilt es als gespeichert, und nur, was seitdem nicht wieder geändert wurde
+      for(const [k,v] of sent)if(rev[k]===v)dirty.delete(k);
+      saveLocal();break;
     }
-  }catch(e){sending.forEach(k=>dirty.add(k));saveLocal();syncUI('err','Nicht gespeichert – '+e.message)}
-  finally{pushing=false;if(again){again=false;pushState()}}
+    if(dirty.size)schedulePush();else syncUI('ok','Synchronisiert');
+  }catch(e){saveLocal();syncUI('err','Nicht gespeichert – '+e.message)}
 }
 
 /* ---------- Licht: Bewertung eines Platzes ---------- */
@@ -768,9 +826,9 @@ function drawStructure(c,v,opt){opt=opt||{};
 }
 function drawNorth(c,v,x,y){const a=-PLAN.meta.north*Math.PI/180,nv=v.D(Math.sin(a),Math.cos(a)),ang=Math.atan2(nv[0],-nv[1]);
   c.save();c.translate(x,y);c.rotate(ang);
-  c.fillStyle='#1a1d26';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
+  c.fillStyle='#222228';c.beginPath();c.arc(0,0,17,0,7);c.fill();c.fillStyle='#e5484d';c.beginPath();c.moveTo(0,-12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
   c.fillStyle='#9aa1ad';c.beginPath();c.moveTo(0,12);c.lineTo(5,2);c.lineTo(-5,2);c.fill();
-  c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
+  c.rotate(-ang);c.fillStyle='#eef0f4';c.font='700 10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nv[0]*26,nv[1]*26);c.restore()}
 // Pflanze als rundes Foto mit Statusring; Tropfen = heute gießen
 const IMGC={};
 function plantImg(id,p){if(!p.img)return null;let e=IMGC[id];if(e&&e.src===p.img)return e.ok?e.im:null;
@@ -897,9 +955,9 @@ function drawPlants(c,v,list,r,opt){opt=opt||{};const g=groupPlants(v,list,r),pl
     if(q.items.length===1){const [id,p]=q.items[0];plantDot(c,v,p,id,{r,at:[q.X,q.Y]})}
     else{const n=q.items.length;q.items.slice(0,3).reverse().forEach(([id,p],k,arr)=>{const off=(arr.length-1-k)*r*.45;plantDot(c,v,p,id,{r,at:[q.X-off,q.Y]})});
       const bx=q.X+r*.85,by=q.Y-r*.85,bad=q.items.some(([,p])=>p.ok&&p.ok!=='ok');circ(c,bx,by,9,'#0b0c10');circ(c,bx,by,7.5,bad?'#ff7a66':'#eef0f4');
-      c.fillStyle='#0b0c10';c.font='800 10px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),bx,by+.5)}
+      c.fillStyle='#0b0c10';c.font='800 10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),bx,by+.5)}
     if(opt.labels){const t=q.items.length>1?`${q.items.length} Pflanzen`:(q.items[0][1].n.length>14?q.items[0][1].n.slice(0,13)+'…':q.items[0][1].n);
-      c.font='500 11px Rubik,sans-serif';const tw=c.measureText(t).width+12,th=17;
+      c.font='500 11px system-ui,sans-serif';const tw=c.measureText(t).width+12,th=17;
       const cand=[[q.X-tw/2,q.Y+r+4],[q.X-tw/2,q.Y-r-4-th],[q.X+r+4,q.Y-th/2],[q.X-r-4-tw,q.Y-th/2]];
       const hit=a=>placed.some(b=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)||a.x<2||a.y<2||a.x+a.w>opt.w-2||a.y+a.h>opt.h-2;
       for(const [lx,ly] of cand){const a={x:lx,y:ly,w:tw,h:th};if(hit(a))continue;placed.push(a);
@@ -924,15 +982,16 @@ function drawFlat(){
   c.textAlign='left';c.textBaseline='top';
   const plist=Object.entries(S.plants).filter(([,p])=>p.room),occ=groupPlants(v,plist,11).map(q=>({x:q.X-11-4-(q.items.length>1?11:0),y:q.Y-11-10,w:22+8+(q.items.length>1?22:0),h:22+14}));
   for(const r of ROOMS){const L=r.lab,sp=(L?[[L[0],L[1]],[L[2],L[1]],[L[2],L[3]],[L[0],L[3]]]:r.poly).map(q=>v.P(q[0],q[1])),b=bboxOf(sp),bw=b[2]-b[0]-12;
-    let fs=13;c.font=`500 ${fs}px Rubik,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px Rubik,sans-serif`}
+    let fs=13;c.font=`500 ${fs}px system-ui,sans-serif`;while(c.measureText(r.name).width>bw&&fs>8){fs--;c.font=`500 ${fs}px system-ui,sans-serif`}
     if(c.measureText(r.name).width>bw){ // schmaler Raum: senkrecht beschriften
-      const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px Rubik,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
+      const bh=b[3]-b[1]-12;fs=12;c.font=`500 ${fs}px system-ui,sans-serif`;if(c.measureText(r.name).width>bh||bw<10)continue;
       c.save();c.translate(b[0]+(b[2]-b[0])/2-fs/2,b[3]-8);c.rotate(-Math.PI/2);labelPill(c,r.name,0,0,fs);c.restore();continue}
     // Beschriftung in eine Ecke des Raums, die nicht von Pflanzen belegt ist
     const tw=c.measureText(r.name).width+10,th=fs+6,pad=r.outdoor?7:9;
     const cand=[[b[0]+8,b[1]+pad],[b[2]-8-tw+5,b[1]+pad],[b[0]+8,b[3]-pad-th+3],[b[2]-8-tw+5,b[3]-pad-th+3]];
+    for(const fy of [.5,.25,.75,0,1])for(const fx of [.5,0,1])cand.push([b[0]+8+(b[2]-b[0]-11-tw)*fx,b[1]+pad+(b[3]-b[1]-2*pad-th+3)*fy]);
     const free=([x,y])=>!occ.some(o=>x-5<o.x+o.w&&x-5+tw>o.x&&y-3<o.y+o.h&&y-3+th>o.y);
-    const pos=cand.find(free);if(pos)labelPill(c,r.name,pos[0],pos[1],fs);else{c.globalAlpha=.55;labelPill(c,r.name,cand[0][0],cand[0][1],fs);c.globalAlpha=1}}
+    const pos=cand.find(free);if(pos)labelPill(c,r.name,pos[0],pos[1],fs);else{c.globalAlpha=.85;labelPill(c,r.name,cand[0][0],cand[0][1],fs);c.globalAlpha=1}}
   flatG=drawPlants(c,v,plist,11);
   drawNorth(c,v,w-28,30);
 }
@@ -996,7 +1055,7 @@ function sunPatches(x,v,r,d,z,k){
 function drawRoom(){
   const r=RID[RS.room];if(!r)return;const cv=$('#rcv');const {c,w,h}=fitCanvas(cv);c.clearRect(0,0,w,h);if(w<10||h<10)return;
   const dpr=cv.width/w;
-  const v=roomV=makeView(roomBox(r),w,h,16,ROT(),52);
+  const v=roomV=makeView(roomBox(r),w,h-(RS.place?36:0),16,ROT(),52);
   const t=simDate(),s=SUN.pos(t,PLAN.meta.lat,PLAN.meta.lon),d=SUN.dir(s,PLAN.meta.north),ops=SUN.lights(PLAN,r.id),up=s.alt>0&&!RS.heat;
   const z=RS.place?HEIGHTS[RS.place.h].z:.05,k=.55*Math.min(1,s.alt/20+.35);
   // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
@@ -1036,7 +1095,7 @@ function drawRoom(){
     c.fillStyle='#fff3c4';c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
   else{c.fillStyle='#3a3f4b';c.beginPath();c.arc(sx,sy,7,0,7);c.fill()}
   roomG=drawPlants(c,v,Object.entries(S.plants).filter(([id,p])=>p.room===r.id&&!(RS.place&&RS.place.id===id)),14,{labels:true,w,h,avoid:[{x:0,y:0,w,h:56},{x:w*.15,y:h-40,w:w*.7,h:40},{x:w-64,y:54,w:64,h:56}]});
-  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px Rubik,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
+  if(RS.sugg&&RS.sugg.room===r.id){const [X,Y]=v.P(RS.sugg.x,RS.sugg.y);c.strokeStyle='#5fd38d';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(X,Y,18,0,7);c.stroke();c.setLineDash([]);c.fillStyle='#5fd38d';c.font='700 11px system-ui,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('Vorschlag',X,Y-24)}
   if(RS.mark){const [X,Y]=v.P(RS.mark.x,RS.mark.y);c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.fillStyle='#5fd38d';c.beginPath();c.arc(X,Y,13,0,7);c.fill();c.restore();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(X,Y,13,0,7);c.stroke();
     c.fillStyle='#06170d';c.beginPath();c.arc(X,Y,4,0,7);c.fill()}
   drawNorth(c,v,w-30,82);
@@ -1092,7 +1151,7 @@ function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const l
 function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
 function goBack(){if(closePick())return;const t=topLayer();
   if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
-  else if(t==='scan'){if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
+  else if(t==='scan'){stopIdentify();if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
   else if(t)hideLayer(t);
 }
 function closeAllLayers(){if(!$('#flip').hidden)closeCard();[...STACK].forEach(hideLayer)}
@@ -1100,13 +1159,13 @@ let tbLast=null;
 function tabGlide(){
   const on=document.querySelector('.tabbar .tb.on:not(.tbscan)'),ind=document.querySelector('.tabbar .tbi');if(!ind)return;
   if(!on){ind.style.opacity='0';return}
-  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+r.width*.3,rr=bar.right-r.right+r.width*.3;
+  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+2,rr=bar.right-r.right+2;
   ind.classList.toggle('to-r',tbLast!=null&&l>tbLast);ind.classList.toggle('to-l',tbLast!=null&&l<tbLast);
   ind.style.opacity='1';ind.style.setProperty('--l',l+'px');ind.style.setProperty('--r',rr+'px');tbLast=l;
 }
 function tabState(){const base=STACK.filter(n=>['list','water','opts','scan'].includes(n)).pop()||null;
-  const m={tHome:!base,tList:base==='list',tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'};
-  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tabGlide()}
+  const m={tHome:!base,tList:base==='list'||base==='scan'&&!!SC.edit,tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'&&!SC.edit};
+  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tileState();tabGlide()}
 function tabTo(name,btn){
   if(btn){const r=btn.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top)}
   const t=topLayer();
@@ -1121,13 +1180,14 @@ function tabTo(name,btn){
 
 /* ---------- Kopf ---------- */
 let LVF='all';
+function tileState(){document.querySelectorAll('.money button').forEach(b=>b.classList.toggle('on',STACK.includes('list')&&b.dataset.lv===LVF))}
 function renderHead(){
   const ps=Object.values(S.plants),tot=ps.length,due=ps.filter(isDue).length,bad=ps.filter(p=>p.ok&&p.ok!=='ok').length,fine=tot-due;
   const pct=tot?Math.round(fine/tot*100):0;
   $('#cnt').textContent=fine;$('#tot').textContent=tot;$('#pct').textContent=tot?pct+' %':'–';
-  $('#pgDark').innerHTML=$('#pg .pgt').innerHTML;$('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
+  $('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
   $('#kAll').textContent=tot;$('#kDue').textContent=due;$('#kDue').className=due?'due':'';$('#kBad').textContent=bad;$('#kBad').className=bad?'warn':'';
-  document.querySelectorAll('.money button').forEach(b=>b.classList.toggle('on',STACK.includes('list')&&b.dataset.lv===LVF));
+  tileState();
   $('#empty').hidden=tot>0;
 }
 
@@ -1142,8 +1202,8 @@ function renderList(){
   ids.sort((a,b)=>{const A=S.plants[a],B=S.plants[b];return sort==='name'?A.n.localeCompare(B.n,'de'):sort==='room'?(A.room+A.n).localeCompare(B.room+B.n,'de'):dueIn(A)-dueIn(B)});
   const lbl={all:'Alle Pflanzen',due:'Heute zu gießen',bad:'Standort ungünstig'}[LVF];
   $('#lvSum').textContent=`${lbl}: ${ids.length}`+(LVF!=='all'?' · Filter über die Kacheln oben ändern':'');
-  $('#lvList').innerHTML=ids.length?ids.map(id=>{const p=S.plants[id];return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${badgeHTML(p)}</span></button><span class="p" style="color:${isDue(p)?'#9fd0ff':'var(--mute)'}">${esc(dueTxt(p))}</span></div>`}).join('')
-    :`<div class="empty"><b>${Object.keys(S.plants).length?'Nichts gefunden':'Noch keine Pflanzen'}</b>${Object.keys(S.plants).length?'Suche ändern oder oben auf „Pflanzen“ tippen.':'Tippe unten auf „Scannen“, um die erste Pflanze anzulegen.'}</div>`;
+  $('#lvList').innerHTML=ids.length?ids.map(id=>{const p=S.plants[id];return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span class="rb">${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} ${badgeHTML(p)}</span></button><span class="p" style="color:${isDue(p)?'#9fd0ff':'var(--mute)'}">${esc(dueTxt(p))}</span></div>`}).join('')
+    :`<div class="empty"><b>${Object.keys(S.plants).length?'Nichts gefunden':'Noch keine Pflanzen'}</b>${Object.keys(S.plants).length?'Suche ändern oder oben auf „Pflanzen“ tippen.':'Tippe unten auf den grünen Knopf, um die erste Pflanze anzulegen.'}</div>`;
   renderHead();
 }
 
@@ -1155,7 +1215,7 @@ function renderWater(){
   ids.forEach(id=>{const d=dueIn(S.plants[id]);(d<=0?grp.due:d<=7?grp.week:grp.later).push(id)});
   const row=id=>{const p=S.plants[id],done=p.last===today();
     return `<div class="li" data-id="${id}">${thumbHTML(p)}<button class="t" data-open="${id}"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'')} · alle ${interval(p)} Tage · ${done?'heute gegossen':esc(dueTxt(p))}</span></button><button class="chk${done?' on':''}" data-water="${id}" aria-label="${esc(p.n)} gegossen">${ICON.check}</button></div>`};
-  const push=S.push.sub?'':`<div class="status">Gieß-Mitteilungen sind noch nicht eingerichtet. <button class="ib" id="goPush" style="margin-top:6px;width:100%">In den Optionen einrichten</button></div>`;
+  const push=S.push.on&&!S.push.sub?`<div class="status err">Die Gieß-Mitteilungen sind nicht mehr verbunden. <button class="ib" id="goPush" style="margin-top:6px;width:100%">In den Optionen neu verbinden</button></div>`:'';
   $('#wBody').innerHTML=push+(grp.due.length?`<div class="grp">Heute</div>${grp.due.map(row).join('')}`:'<div class="status ok">Heute muss nichts gegossen werden.</div>')
     +(grp.week.length?`<div class="grp">Diese Woche</div>${grp.week.map(row).join('')}`:'')+(grp.later.length?`<div class="grp">Später</div>${grp.later.map(row).join('')}`:'');
   const gp=$('#goPush');if(gp)gp.onclick=()=>tabTo('opts');
@@ -1189,19 +1249,20 @@ function renderCard(){
   $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span></div>`;
   const L=x=>LVL[x];
   $('#fBack').innerHTML=`<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
-    <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
+    <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${isDue(p)?'Heute':esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
     <dl class="kv"><dt>Platz</dt><dd>${esc(RID[p.room]?RID[p.room].name:'–')}, ${esc(HEIGHTS[p.h].n)}</dd><dt>Mag</dt><dd>${esc(L(p.l[0]))}${p.l[1]!==p.l[0]?' bis '+esc(L(p.l[1])):''}</dd>
     <dt>Gießabstand</dt><dd>Sommer ${p.w[0]} Tage, Winter ${p.w[1]} Tage</dd><dt>Zuletzt</dt><dd>${p.last?esc(dFmt.format(parseDay(p.last))):'noch nie'}</dd>${p.fam?`<dt>Familie</dt><dd>${esc(p.fam)}</dd>`:''}</dl>
     <p class="hint">${esc(p.t)}</p>
     <div class="acts"><button class="ib acc" data-c="water">${p.last===today()?'Heute gegossen ✓':'Gegossen'}</button><button class="ib" data-c="sim">Sonne ansehen</button><button class="ib" data-c="move">Platz ändern</button><button class="ib" data-c="edit">Werte anpassen</button></div>
-    <div class="danger"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
+    <div class="dz"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
   PIX.get(id).then(u=>{if(u&&CARD===id){const ph=$('#fFront .ph');if(ph)ph.style.backgroundImage=`url("${u}")`}});
-  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];closeCard();change('p:'+id);
+  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];dropPix(id);closeCard();change('p:'+id);
     toastAct(`${bak.n} gelöscht`,'Rückgängig',()=>{S.plants[id]=bak;change('p:'+id)})});
 }
 function cardAct(a){const id=CARD,p=S.plants[id];if(!p)return;
   if(a==='water'){water(id);renderCard();return}
   closeCard();
+  if(a==='sim'&&!RID[p.room]){toast('Lege zuerst einen Platz fest');a='move'}
   if(a==='sim'){const as=assess(p.room,p.x,p.y,p.h,p.l);openRoom(p.room,{mark:{x:p.x,y:p.y},verdict:verdictHTML(as,p,false)})}
   if(a==='move'){startScan({edit:id,step:3})}
   if(a==='edit'){startScan({edit:id,step:6})}
@@ -1221,9 +1282,15 @@ const PIX=(()=>{let dbp=null;
     set:(id,u)=>okBig(u)?tx('readwrite',st=>st.put(u,id)).catch(()=>{}):Promise.resolve(),
     del:id=>tx('readwrite',st=>st.delete(id)).catch(()=>{})}})();
 
+// Fotos gelöschter Pflanzen entfernen, sobald „Rückgängig“ vorbei ist (spätestens beim nächsten Start)
+function sweepPix(){const l=LS.get('delpix',[]);if(!Array.isArray(l)||!l.length)return;l.forEach(id=>{if(!S.plants[id])PIX.del(id)});LS.del('delpix')}
+let sweepT=null;function dropPix(id){LS.set('delpix',[...LS.get('delpix',[]),id]);clearTimeout(sweepT);sweepT=setTimeout(sweepPix,9000)}
+
 /* ---------- Scannen & Anlegen ---------- */
 const SC={step:1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:null,busy:false,err:''};
+let scanRun=0,scanAbort=null;function stopIdentify(){scanRun++;SC.busy=false;if(scanAbort){scanAbort.abort();scanAbort=null}}
 function startScan(o){
+  stopIdentify();
   o=o||{};Object.assign(SC,{step:o.step||1,img:null,thumb:null,organ:'auto',res:null,pick:null,room:null,h:1,x:null,y:null,as:null,sugg:null,edit:o.edit||null,busy:false,err:''});
   if(SC.edit){const p=S.plants[SC.edit];SC.pick={n:p.n,sci:p.sci,gen:p.gen,fam:p.fam,l:[...p.l],w:[...p.w],t:p.t};SC.room=p.room;SC.h=p.h;SC.x=p.x;SC.y=p.y;SC.thumb=p.img}
   closeAllLayers();
@@ -1251,8 +1318,8 @@ function renderScan(){
       <div class="orgs" role="radiogroup" aria-label="Was ist auf dem Foto">${OPT.map(([k,n,d,ic])=>`<button role="radio" aria-checked="${SC.organ===k}" data-organ="${k}" class="org${SC.organ===k?' on':''}"><span class="oi">${ic}</span><span class="ot"><b>${n}</b><small>${d}</small></span><span class="ock">${ICON.check}</span></button>`).join('')}</div>
       <div class="err">${esc(SC.err)}</div>
       <button class="lnk" id="scRe">Anderes Foto wählen</button>
-      <p class="hint" style="text-align:center">Das Foto geht nur zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy.</p></div>`;
-    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Weiter: Pflanze erkennen</button>${why?'<button class="ib wide" id="scHand">Namen selbst eingeben</button>':''}</div>`;
+      <p class="hint" style="text-align:center">Das Foto geht zur Erkennung an Pl@ntNet und bleibt sonst auf diesem Handy. Nur ein kleines Vorschaubild wird mit dem privaten Daten-Repo synchronisiert.</p></div>`;
+    F.innerHTML=`<div class="fcol">${why?`<div class="why">${esc(why)}</div>`:''}<button class="ib acc wide" id="scGo" ${why?'disabled':''}>Weiter: Pflanze erkennen</button>${why||SC.err?'<button class="ib wide" id="scHand">Namen selbst eingeben</button>':''}</div>`;
   }else if(SC.step===2){
     if(SC.busy){B.innerHTML=stepsHTML()+`<div class="campre"><img class="prev" src="${SC.img}" alt="Dein Foto"><div class="row"><span class="spin"></span> Pl@ntNet erkennt die Pflanze …</div></div>`;F.hidden=true;return}
     const list=(SC.res||[]).map((r,i)=>{const c=careFor(r.sci,r.gen,r.fam);return `<button class="li" data-res="${i}" style="border-left:0;border-right:0;border-top:0;background:none;text-align:left"><span class="thumb">${ICON.leaf}</span><span class="t"><b>${esc(r.common||(c?c.n:r.sci))}</b><span>${esc(r.sci)}${c?'':' · keine Pflegedaten, Standardwerte'}</span></span><span class="badge ${r.score>=.5?'b-ok':r.score>=.2?'b-mid':'b-n'}">${Math.round(r.score*100)} %</span></button>`}).join('');
@@ -1267,8 +1334,8 @@ function renderScan(){
     B.innerHTML=stepsHTML()+`<div class="campre"><span class="spin"></span><b>Sonne wird simuliert …</b><p>Ich rechne aus, wie viel Licht der Platz im Frühjahr, Sommer und Winter bekommt.</p></div>`;F.hidden=true;
   }else if(SC.step===5){
     B.innerHTML=`<div class="okmark">${ICON.check.replace('stroke-width="3"','stroke-width="3.2"')}</div><h2 style="text-align:center;margin:4px 0">${esc(SC.pick.n)} ist angelegt</h2>
-      <p class="hint" style="text-align:center;margin:6px auto">Gießen alle ${interval(S.plants[SC.saved])} Tage. Nächstes Mal: ${esc(dFmt.format(parseDay(nextDay(S.plants[SC.saved]))))}.${S.push.sub?' Du bekommst dann morgens eine Mitteilung.':' Richte in den Optionen die Gieß-Mitteilungen ein, damit du erinnert wirst.'}</p>
-      <label class="f">Wann wurde zuletzt gegossen?</label><div class="seg" id="lastSeg">${[['0','Heute'],['3','Vor ein paar Tagen'],['x','Weiß nicht']].map(([k,n])=>`<button data-last="${k}" class="${(SC.lastSel||'0')===k?'on':''}">${n}</button>`).join('')}</div>`;
+      <p class="hint" style="text-align:center;margin:6px auto">Gießen alle ${interval(S.plants[SC.saved])} Tage. Nächstes Mal: ${esc(dFmt.format(parseDay(nextDay(S.plants[SC.saved]))).replace(/\.$/,''))}.${S.push.sub?' Du bekommst dann eine Mitteilung.':''}</p>
+      <label class="f">Wann wurde zuletzt gegossen?</label><div class="seg" id="lastSeg">${[['0','Heute'],['3','Vor 3 Tagen'],['x','Weiß nicht']].map(([k,n])=>`<button data-last="${k}" class="${(SC.lastSel||'0')===k?'on':''}">${n}</button>`).join('')}</div>`;
     F.innerHTML=`<button class="ib" id="scAnother">Noch eine Pflanze</button><button class="ib acc" id="scDone">Fertig</button>`;
   }else if(SC.step===6){
     const p=SC.pick;
@@ -1299,16 +1366,18 @@ function cleanRes(j){const out=[];for(const r of (j&&Array.isArray(j.results)?j.
 async function identify(){
   if(!CFG.pnKey){SC.err='Bitte zuerst den Pl@ntNet-Schlüssel in den Optionen eintragen.';renderScan();return}
   if(!cooldown('scan',4000))return;
-  SC.step=2;SC.busy=true;SC.res=null;renderScan();
+  SC.step=2;SC.err='';SC.busy=true;SC.res=null;renderScan();
+  const run=++scanRun,ac=scanAbort=new AbortController();let zuLang=false;const tm=setTimeout(()=>{zuLang=true;ac.abort()},25000);
   try{const bin=atob(SC.img.split(',')[1]);const blob=new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:'image/jpeg'});const fd=new FormData();fd.append('images',blob,'pflanze.jpg');fd.append('organs',SC.organ);
-    const r=await fetch(`https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(CFG.pnKey)}&lang=de&nb-results=5`,{method:'POST',body:fd,referrerPolicy:'strict-origin'});
-    SC.busy=false;
+    const r=await fetch(`https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(CFG.pnKey)}&lang=de&nb-results=5`,{method:'POST',body:fd,signal:ac.signal,referrerPolicy:'strict-origin'});
+    if(run!==scanRun)return;SC.busy=false;
     if(r.status===404){SC.res=[];renderScan();return}
     if(r.status===401||r.status===403){SC.step=1;SC.err='Pl@ntNet lehnt den Schlüssel ab. Prüfe ihn in den Optionen. Bei Pl@ntNet müssen „Expose my API key“ angehakt und https://benediktcohaupt.github.io als „Authorized domain“ eingetragen sein.';renderScan();return}
     if(r.status===429){SC.step=1;SC.err='Das Tageskontingent von Pl@ntNet ist aufgebraucht (500 pro Tag). Morgen geht es wieder, bis dahin Namen von Hand eingeben.';renderScan();return}
     if(!r.ok){SC.step=1;SC.err='Pl@ntNet antwortet gerade nicht (Fehler '+r.status+'). Versuche es gleich noch einmal.';renderScan();return}
-    SC.res=cleanRes(await r.json());renderScan();
-  }catch(e){SC.busy=false;SC.step=1;SC.err='Keine Verbindung zu Pl@ntNet. Bist du online? Falls ja: Bei Pl@ntNet „Expose my API key“ anhaken und https://benediktcohaupt.github.io als „Authorized domain“ eintragen.';renderScan()}
+    const j=await r.json();if(run!==scanRun)return;SC.res=cleanRes(j);renderScan();
+  }catch(e){if(run!==scanRun)return;SC.busy=false;SC.step=1;SC.err=zuLang?'Pl@ntNet antwortet nicht. Versuche es später noch einmal oder gib den Namen von Hand ein.':'Keine Verbindung zu Pl@ntNet. Bist du online? Falls ja: Bei Pl@ntNet „Expose my API key“ anhaken und https://benediktcohaupt.github.io als „Authorized domain“ eintragen.';renderScan()}
+  finally{clearTimeout(tm)}
 }
 function pickFrom(r){const c=careFor(r.sci,r.gen,r.fam)||CARE_DEF;SC.pick={n:r.common?cap(r.common):c.n,sci:r.sci,gen:r.gen,fam:r.fam,l:[...c.l],w:[...c.w],t:c.t};SC.step=3;renderScan()}
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -1357,14 +1426,18 @@ function savePlant(){
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function renderOpts(){
-  const st=S.push.sub?'<div class="status ok">Gieß-Mitteilungen sind aktiv auf diesem Gerät.</div>':!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'<div class="status">Noch nicht eingerichtet.</div>';
+  const st=S.push.sub?`<div class="status ok" id="oPushInfo">${pushHere()?'Eingeschaltet auf diesem Gerät.':'Eingeschaltet auf einem anderen Gerät.'}</div>`:S.push.on?'<div class="status err">Die Verbindung zum Handy ist verloren. Tippe auf „Mitteilungen neu verbinden“.</div>':'<div class="status">Ausgeschaltet.</div>';
+  const need=!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'';
   $('#oBody').innerHTML=`
   <h3>Gieß-Mitteilungen</h3>${st}
-  <label class="f" for="oHour">Uhrzeit der täglichen Mitteilung</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
+  <details ${S.push.on?'open':''}><summary>${S.push.on?'Einstellungen':'Einschalten'}</summary>
+  ${S.push.sub?'':need}
+  <label class="f" for="oHour">Mitteilung frühestens um</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
+  <p class="hint">Den Zeitplan startet GitHub kostenlos, aber unpünktlich: Die Mitteilung kommt oft ein bis zweieinhalb Stunden später. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
   <label class="f" for="oPub">Öffentlicher Push-Schlüssel (VAPID)</label><input id="oPub" maxlength="100" autocomplete="off" value="${esc(S.push.pub)}" placeholder="B…"><div class="err" id="oPubErr"></div>
-  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.sub?'Mitteilungen neu verbinden':'Mitteilungen aktivieren'}</button>
-  ${S.push.sub?'<div class="row" style="margin-top:8px"><button class="ib" id="oTest" style="flex:1">Test auf diesem Gerät</button><button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>':''}
-  <p class="hint">Die Mitteilung schickt ein kostenloser GitHub-Zeitplan einmal am Tag, sobald etwas zu gießen ist. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
+  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.on?'Mitteilungen neu verbinden':'Mitteilungen einschalten'}</button>
+  ${S.push.on?`<div class="row" style="margin-top:8px">${pushHere()?'<button class="ib" id="oTest" style="flex:1">Test senden</button>':''}<button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>`:''}
+  </details>
   <details><summary>Push-Schlüssel erzeugen (einmalig)</summary>
     <ol class="st"><li>Auf „Schlüsselpaar erzeugen“ tippen.</li><li>Den <b>privaten</b> Schlüssel im Daten-Repo als Secret <code>VAPID_PRIVATE_KEY</code> speichern (Settings → Secrets and variables → Actions → New repository secret).</li><li>Den öffentlichen Schlüssel ebenso als <code>VAPID_PUBLIC_KEY</code>. Er steht danach auch oben im Feld.</li></ol>
     <button class="ib wide" id="oGen">Schlüsselpaar erzeugen</button>
@@ -1395,16 +1468,17 @@ function renderOpts(){
     <textarea id="bkTxt" rows="3" maxlength="2000000" placeholder="Sicherung hier einfügen" hidden style="margin-top:8px"></textarea><button class="ib wide hold" id="bkApply" hidden style="margin-top:6px">Halten: Sicherung übernehmen</button>
     <p class="hint">Grundriss: magicplan-Scan vom 19.12.2026 (Wände, 8 Fenster, 9 Türen). Ausrichtung: Balkon 100° (Osten). Sonnenstand: NOAA-Näherung für Dortmund. Darüber liegender Balkon (4 × 1 m) und Sichtschutz sind in der Verschattung berücksichtigt. Erkennung: Pl@ntNet (500 Erkennungen pro Tag kostenlos). Pflegewerte: eingebaute Tabelle für gängige Zimmerpflanzen, je Pflanze anpassbar.</p>
   </details>`;
-  bindOpts();
+  bindOpts();pushCheck();
 }
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
 function bindOpts(){
-  $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung täglich um ${S.push.hour}:00 Uhr`)};
+  $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung frühestens um ${S.push.hour}:00 Uhr`)};
   $('#oPub').oninput=e=>{const v=e.target.value.trim();$('#oPubErr').textContent=v&&!okB64u(v,80,100)?'Der Schlüssel ist 87 Zeichen lang und beginnt meist mit „B“.':''};
   $('#oPush').onclick=enablePush;
   if($('#oTest'))$('#oTest').onclick=async()=>{const reg=await navigator.serviceWorker.ready;reg.showNotification('Pflanzenplan',{body:'So sehen die Gieß-Mitteilungen aus.',icon:'icon-192.png',tag:'test'})};
-  if($('#oOff'))$('#oOff').onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}S.push.sub=null;S.push.subPub='';change('push');renderOpts();toast('Mitteilungen ausgeschaltet')};
+  if($('#oOff'))$('#oOff').onclick=async()=>{const hier=pushHere();S.push.on=false;S.push.sub=null;S.push.subPub='';LS.del('pushEp');change('push');renderOpts();toast('Mitteilungen ausgeschaltet');
+    if(hier)try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}};
   $('#oGen').onclick=async()=>{try{const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
       const pub=b64u(await crypto.subtle.exportKey('raw',k.publicKey)),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
       $('#oPriv').value=jwk.d;$('#oPubN').value=pub;$('#oPub').value=pub;$('#oKeys').hidden=false;S.push.pub=pub;change('push');toast('Schlüsselpaar erzeugt – privaten jetzt als Secret speichern')}
@@ -1415,13 +1489,13 @@ function bindOpts(){
     CFG.pnKey=v||undefined;LS.set('cfg',CFG);renderOpts();toast(v?'Pl@ntNet-Schlüssel gespeichert':'Schlüssel entfernt')};
   $('#btnConnect').onclick=()=>{const u=$('#ghUser').value.trim(),r=$('#ghRepo').value.trim(),t=$('#ghTok').value.trim();
     $('#ghErr').textContent=!okUser(u)?'Benutzername prüfen':!okRepo(r)?'Repository-Name prüfen':!okTok(t)?'Der Schlüssel beginnt mit github_pat_':'';
-    if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);pullState().then(renderOpts)};
+    if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);photoUp=new Set();LS.del('fotos');pullState().then(renderOpts)};
   $('#btnDisconnect').onclick=()=>{const k=CFG.pnKey;CFG={pnKey:k};LS.set('cfg',CFG);syncUI('','Nur lokal');renderOpts();toast('Getrennt – speichert nur noch auf diesem Gerät')};
   $('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sicherung kopiert')}catch(e){toast('Kopieren nicht erlaubt')}};
   $('#bkPaste').onclick=()=>{$('#bkTxt').hidden=false;$('#bkApply').hidden=false;$('#bkTxt').focus()};
   holdBtn($('#bkApply'),'Zum Übernehmen gedrückt halten',()=>{let j;try{j=JSON.parse($('#bkTxt').value)}catch(e){toast('Das ist keine gültige Sicherung');return}
-    const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>dirty.add('p:'+id));Object.keys(bak.plants).forEach(id=>dirty.add('p:'+id));dirty.add('push');saveLocal();renderAll();schedulePush();
-    toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{S=bak;saveLocal();renderAll();schedulePush()})});
+    const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>mark('p:'+id));Object.keys(bak.plants).forEach(id=>mark('p:'+id));mark('push');saveLocal();renderAll();schedulePush();
+    toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{[...Object.keys(S.plants),...Object.keys(bak.plants)].forEach(id=>mark('p:'+id));mark('push');S=bak;saveLocal();renderAll();schedulePush()})});
 }
 async function enablePush(){
   const pub=$('#oPub').value.trim();
@@ -1435,15 +1509,24 @@ async function enablePush(){
     const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
     if(s&&S.push.subPub!==pub){await s.unsubscribe();s=null}
     if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(pub)});
-    const j=s.toJSON();S.push=cleanPush({...S.push,pub,subPub:pub,sub:{endpoint:j.endpoint,keys:j.keys}});
+    const j=s.toJSON();S.push=cleanPush({...S.push,on:true,pub,subPub:pub,sub:{endpoint:j.endpoint,keys:j.keys}});
     if(!S.push.sub){toast('Unerwartete Antwort vom Gerät – bitte erneut versuchen');renderOpts();return}
-    change('push');renderOpts();toast(connected()?'Mitteilungen aktiv':'Mitteilungen aktiv – jetzt noch die Synchronisierung verbinden');
-  }catch(e){toast('Aktivieren fehlgeschlagen: '+(e&&e.message||'unbekannt').slice(0,80));renderOpts()}
+    LS.set('pushEp',S.push.sub.endpoint);change('push');renderOpts();toast(connected()?'Mitteilungen eingeschaltet':'Mitteilungen eingeschaltet – jetzt noch die Synchronisierung verbinden');
+  }catch(e){toast('Einschalten fehlgeschlagen: '+(e&&e.message||'unbekannt').slice(0,80));renderOpts()}
 }
-// Abo beim Start prüfen (iOS erneuert es manchmal)
-async function refreshSub(){if(!S.push.sub||!pushOK())return;try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();
-  if(!s){S.push.sub=null;change('push');return}
-  const j=s.toJSON();if(j.endpoint!==S.push.sub.endpoint){S.push=cleanPush({...S.push,sub:{endpoint:j.endpoint,keys:j.keys}});change('push')}}catch(e){}}
+// Abo beim Start prüfen (iOS erneuert es manchmal). Nur auf dem Gerät, das die Mitteilungen bekommt,
+// sonst würde ein zweites Gerät ohne eigenes Abo die Mitteilungen abschalten.
+const pushHere=()=>!!S.push.sub&&LS.get('pushEp','')===S.push.sub.endpoint;
+async function refreshSub(){if(!pushHere()||!pushOK())return;try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();
+  if(!pushHere())return;
+  if(!s){S.push.sub=null;LS.del('pushEp');change('push');return}
+  const j=s.toJSON();if(j.endpoint!==S.push.sub.endpoint){S.push=cleanPush({...S.push,sub:{endpoint:j.endpoint,keys:j.keys}});if(S.push.sub)LS.set('pushEp',S.push.sub.endpoint);change('push')}}catch(e){}}
+// Rückmeldung des Zeitplans (sent.json), damit „eingeschaltet“ nicht mehr verspricht als ankommt
+async function pushCheck(){if(!S.push.sub||!connected())return;let d;try{const f=await readFile('sent.json');d=f&&f.data}catch(e){return}
+  const e=$('#oPushInfo');if(!e||!d||typeof d!=='object')return;
+  if(d.err==='schluessel'){e.className='status err';e.textContent='Es kommt noch nichts an: Im Daten-Repo fehlen die beiden Push-Schlüssel (siehe „Push-Schlüssel erzeugen“).'}
+  else if(d.gone===true){e.className='status err';e.textContent='Die Verbindung zum Handy ist abgelaufen. Tippe auf „Mitteilungen neu verbinden“.'}
+  else if(okDate(d.date))e.textContent+=` Zuletzt geprüft: ${dFmt.format(parseDay(d.date))}`}
 
 /* ---------- Gesamt ---------- */
 function renderAll(){renderHead();drawFlat();if(!$('#L-list').hidden)renderList();if(!$('#L-water').hidden)renderWater();if(!$('#L-room').hidden)drawRoom();if(CARD&&!$('#flip').hidden)renderCard()}
@@ -1482,7 +1565,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#eSave')){const p=SC.pick,id=SC.edit;const n=$('#eN').value.trim(),l0=int($('#eL0').value,1,5),l1=int($('#eL1').value,1,5),w0=+$('#eW0').value,w1=+$('#eW1').value;
     if(!n){$('#eErr').textContent='Bitte einen Namen eingeben.';return}if(!(w0>=1&&w0<=60&&w1>=1&&w1<=90)){$('#eErr').textContent='Gießabstand: Sommer 1–60, Winter 1–90 Tage.';return}
     if(l0>l1){$('#eErr').textContent='„Mindestens“ darf nicht heller sein als „höchstens“.';return}
-    const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000);
+    const q=S.plants[id];Object.assign(q,cleanP({...q,n,l:[l0,l1],w:[w0,w1],t:$('#eT').value}));if(RID[q.room]){const a=assess(q.room,q.x,q.y,q.h,q.l);q.ok=a.ok;q.sunH=num(a.eq.sunH,0,24,1);q.lux=int(a.eq.lux,0,200000)}
     change('p:'+id);hideLayer('scan');toast('Gespeichert');openCard(id);return}
   if(t.closest('#vOther')){hideLayer('room');SC.step=3;renderScan();return}
   if(t.closest('#vKeep')){if(SC.as)savePlant();return}
@@ -1509,12 +1592,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
 // Wischen vom linken Rand = zurück
 let edge=null;addEventListener('touchstart',e=>{const t=e.touches[0];edge=t.clientX<22?{x:t.clientX,y:t.clientY}:null},{passive:true});
 addEventListener('touchend',e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>80&&Math.abs(t.clientY-edge.y)<60)goBack();edge=null},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected()&&!pushing)pullState();checkUpdate()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected())pullState();checkUpdate()}});
 
-addEventListener('online',()=>{if(connected()&&!pushing)pullState()});
+addEventListener('online',()=>{if(connected())pullState()});
 /* ---------- Höhen messen, iPhone-Höhe ---------- */
 function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
-  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',$('#tabbar').getBoundingClientRect().height+'px');
+  document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--tbh',(innerHeight-$('#tabbar').getBoundingClientRect().top)+'px');
   drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
 addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
@@ -1525,7 +1608,8 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(
   let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||STACK.length)return;reloaded=true;location.reload()})}
 
 /* ---------- Start ---------- */
-fixH();renderAll();tabState();
+if(upgradeCare())saveLocal();
+fixH();renderAll();tabState();sweepPix();
 if(connected())pullState();
 const qp=new URLSearchParams(location.search);if(qp.get('tab')==='water'){renderWater();showLayer('water')}
 

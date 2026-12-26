@@ -1,14 +1,15 @@
 // Offline-Start: App-Dateien zuerst aus dem Netz, ohne Verbindung aus dem Cache.
+// Alle Apps unter benediktcohaupt.github.io teilen sich den Speicher: nur eigene Caches (pp-app-) löschen.
 // Bei JEDER Änderung die Version hochzählen, sonst sehen Geräte die alte App.
-const APP = 'pp-app-v6';
+const APP = 'pp-app-v7';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon-192.png?v=1', 'icon-180.png?v=1', 'rubik-latin.woff2'])).catch(() => {}));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon-192.png?v=1', 'icon-180.png?v=1'])).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== APP).map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('pp-app-') && k !== APP).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
@@ -19,7 +20,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(APP).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req).then(r => r || caches.match('index.html'))));
+  }).catch(() => caches.open(APP).then(c => c.match(req).then(r => r || c.match('index.html')))));
 });
 
 // Gieß-Mitteilung vom GitHub-Zeitplan

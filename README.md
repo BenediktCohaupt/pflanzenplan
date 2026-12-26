@@ -1,6 +1,6 @@
 # Pflanzenplan
 
-Unsere Wohnung von oben mit allen Pflanzen: Pflanzen per Foto erkennen, am richtigen Platz anlegen, prüfen, ob dort genug Sonne ankommt, und morgens per Push ans Gießen erinnert werden.
+Unsere Wohnung von oben mit allen Pflanzen: Pflanzen per Foto erkennen, am richtigen Platz anlegen, prüfen, ob dort genug Sonne ankommt, und auf Wunsch per Push ans Gießen erinnert werden.
 
 **App öffnen:** https://benediktcohaupt.github.io/pflanzenplan/
 
@@ -9,7 +9,7 @@ Unsere Wohnung von oben mit allen Pflanzen: Pflanzen per Foto erkennen, am richt
 - **Sonnensimulation pro Raum:** Die Sonne läuft für heute, den 21. Juni oder den 21. Dezember durch die Fenster; Lichtflecken am Boden, Sonnenstunden-Karte, Verschattung durch den Balkon darüber und den Sichtschutz.
 - **Scannen:** Foto → Erkennung mit Pl@ntNet → Raum und Platz antippen → Standort-Prüfung (zu dunkel / passt / zu viel Sonne) mit Vorschlag für einen besseren Platz → Gießplan.
 - **Gießplan:** fällige Pflanzen abhaken, Gießabstand je nach Pflanze, Jahreszeit und Licht.
-- **Gieß-Mitteilungen:** einmal am Tag zur eingestellten Uhrzeit, gesendet vom GitHub-Zeitplan im privaten Repo `pflanzenplan-daten`.
+- **Gieß-Mitteilungen (ab Werk ausgeschaltet):** einmal am Tag, frühestens zur eingestellten Uhrzeit, gesendet vom GitHub-Zeitplan im privaten Repo `pflanzenplan-daten`. GitHub startet den Zeitplan oft ein bis zweieinhalb Stunden später.
 
 ## Auf dem iPhone installieren
 Safari → App öffnen → Share → „Add to Home Screen“. Mitteilungen gehen nur in der so installierten App (iOS 16.4 oder neuer).
@@ -21,8 +21,10 @@ Safari → App öffnen → Share → „Add to Home Screen“. Mitteilungen gehe
    - Repository access: **Only select repositories** → `pflanzenplan-daten`
    - Permissions → Repository permissions → **Contents: Read and write**
    - In der App: Optionen → Synchronisierung → Schlüssel einfügen → **Verbinden**
-3. **Push-Schlüssel:** Optionen → „Push-Schlüssel erzeugen“. Den privaten Schlüssel im Repo `pflanzenplan-daten` als Secret `VAPID_PRIVATE_KEY`, den öffentlichen als `VAPID_PUBLIC_KEY` speichern (Settings → Secrets and variables → Actions).
-4. **Mitteilungen aktivieren:** Optionen → „Mitteilungen aktivieren“ → erlauben. Test: im Repo `pflanzenplan-daten` → Actions → „Gieß-Mitteilung“ → Run workflow.
+3. **Push-Schlüssel** (nur für Mitteilungen, kann später folgen): Optionen → „Push-Schlüssel erzeugen“. Den privaten Schlüssel im Repo `pflanzenplan-daten` als Secret `VAPID_PRIVATE_KEY`, den öffentlichen als `VAPID_PUBLIC_KEY` speichern (Settings → Secrets and variables → Actions).
+4. **Mitteilungen einschalten:** Optionen → Einschalten → „Mitteilungen einschalten“ → erlauben. Das gilt für das Gerät, auf dem du es antippst; andere Geräte ändern daran nichts. Ausschalten geht an derselben Stelle. Test: im Repo `pflanzenplan-daten` → Actions → „Gieß-Mitteilung“ → Run workflow.
+
+**Was synchronisiert wird:** `state.json` (Pflanzen, Plätze, Gießtage) und je Pflanze ein kleines Vorschaubild unter `fotos/`. Große Fotos bleiben auf dem Handy.
 
 Ohne Schlüssel funktioniert die App auch, speichert dann aber nur auf dem Gerät und schickt keine Mitteilungen.
 
