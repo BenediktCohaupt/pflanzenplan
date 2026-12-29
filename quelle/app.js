@@ -47,6 +47,22 @@ const diffDays=(a,b)=>Math.round((parseDay(a)-parseDay(b))/86400000);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function haptic(ms){try{navigator.vibrate&&navigator.vibrate(ms||10)}catch(e){}}
+/* Bewegung per Feder statt fester CSS-Animation: startet an der sichtbaren Stelle, nimmt das Tempo (px/ms) mit und lässt sich jederzeit anhalten */
+function glide(from,to,v,step,done){
+  if(RM()){step(to);if(done)done();return ()=>{}}
+  let x=from-to,u=v*1000,t0=0,id=0;const w=17; // kritisch gedämpft: kein Nachschwingen, etwa 0,35 s
+  const f=t=>{const dt=t0?Math.min(.032,(t-t0)/1000):.016;t0=t;
+    const e=Math.exp(-w*dt),c=u+w*x,nx=(x+c*dt)*e;u=(u-w*c*dt)*e;x=nx;
+    if(Math.abs(x)<.5&&Math.abs(u)<20){step(to);id=0;if(done)done();return}
+    step(to+x);id=requestAnimationFrame(f)};
+  id=requestAnimationFrame(f);return ()=>{if(id)cancelAnimationFrame(id);id=0}}
+const fling=v=>v*499;                                  // Auslauf nach dem Loslassen: (v/1000)·d/(1−d) mit d = 0,998
+const rubber=(x,dim)=>x*dim*.55/(dim+.55*Math.abs(x)); // am Rand: je weiter gezogen, desto zäher
+function speedo(){const a=[];return {add(x){const t=performance.now();a.push([t,x]);while(a.length>2&&t-a[0][0]>90)a.shift()},
+  get(){if(a.length<2)return 0;const p=a[0],q=a[a.length-1];return performance.now()-q[0]>80?0:(q[1]-p[1])/Math.max(8,q[0]-p[0])}}}
+// Verstecken mit Auslauf: hidden gilt sofort (Logik, Bedienung), die Klasse bye zeigt nur noch die Bewegung
+function hide(el){if(el.hidden)return;el.hidden=true;el.classList.add('bye');clearTimeout(el.byeT);el.byeT=setTimeout(()=>el.classList.remove('bye'),260)}
+function show(el){clearTimeout(el.byeT);el.classList.remove('bye');el.hidden=false}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 function toastAct(m,label,fn,ms){const t=$('#toast');t.textContent=m;const b=document.createElement('button');b.className='ta';b.textContent=label;
   b.onclick=()=>{t.classList.remove('on');clearTimeout(tt);fn()};t.appendChild(b);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms||7000)}
@@ -57,7 +73,8 @@ function holdBtn(el,label,action){
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action()}});
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
-const ICON={leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
+const ICON={sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  leaf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   pic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
   leafOne:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15z"/><path d="M5 19l8-8"/></svg>',
@@ -131,7 +148,7 @@ function dueTxt(p){const d=dueIn(p);return d<0?`seit ${-d} ${-d===1?'Tag':'Tagen
 const BR='sync';
 const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{1,100}$/.test(r||''),okTok=t=>/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/.test(t||'');
 const connected=()=>okUser(CFG.user)&&okRepo(CFG.repo)&&okTok(CFG.tok);
-let syncState={cls:'',txt:'Nur lokal'};
+const LOKAL='Nicht verbunden, speichert nur auf diesem Gerät';let syncState={cls:'',txt:LOKAL};
 function syncUI(cls,txt){syncState={cls,txt};const e=$('#oSync');if(e){e.className='sync '+(cls||'');e.lastElementChild.textContent=txt}}
 const zeitlimit=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
 function ghErr(s){return s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden':'GitHub-Fehler '+s}
@@ -184,7 +201,7 @@ const forSync=()=>({...S,plants:Object.fromEntries(Object.entries(S.plants).map(
 // Laden und Speichern laufen immer nacheinander, sonst überschreibt ein alter Stand den neuen
 let job=Promise.resolve(),pulling=false,pushT=null;
 const nacheinander=f=>job=job.then(f,f);
-function schedulePush(){if(!connected()){syncUI('','Nur lokal');return}syncUI('busy','Ungespeichert …');clearTimeout(pushT);pushT=setTimeout(pushState,1500)}
+function schedulePush(){if(!connected()){syncUI('',LOKAL);return}syncUI('busy','Ungespeichert …');clearTimeout(pushT);pushT=setTimeout(pushState,1500)}
 function pushState(){return nacheinander(doPush)}
 function pullState(){if(!connected()||pulling)return job;pulling=true;return nacheinander(doPull).finally(()=>{pulling=false})}
 async function doPull(){
@@ -419,10 +436,10 @@ function hitGroup(g,sx,sy,r){let hit=null,bd=r+10;for(const q of g||[]){const d=
 // Auswahl, wenn mehrere Pflanzen an einer Stelle stehen
 function openPick(q,x,y){const el=$('#pick');
   el.innerHTML=`<div class="pt">${q.items.length} Pflanzen hier</div>`+q.items.map(([id,p])=>`<button class="pi" data-pick="${id}">${thumbHTML(p)}<span><b>${esc(p.n)}</b><small>${badgeHTML(p)}</small></span></button>`).join('');
-  el.hidden=false;const W=Math.min(280,innerWidth-24),H=el.offsetHeight;el.style.width=W+'px';
-  el.style.left=Math.max(12,Math.min(innerWidth-W-12,x-W/2))+'px';el.style.top=Math.max(12,Math.min(innerHeight-H-12,y+16))+'px';
+  show(el);const W=Math.min(280,innerWidth-24),H=el.offsetHeight;el.style.width=W+'px';
+  el.style.left=Math.max(12,Math.min(innerWidth-W-12,x-W/2))+'px';el.style.top=Math.max(12,Math.min(innerHeight-H-12,y+16))+'px';el.style.transformOrigin=`${x-el.offsetLeft}px ${y-el.offsetTop}px`;
   el.onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;closePick();openCard(b.dataset.pick,b.querySelector('.thumb'))}}
-function closePick(){const el=$('#pick');if(el&&!el.hidden){el.hidden=true;return true}return false}
+function closePick(){const el=$('#pick');if(el&&!el.hidden){hide(el);return true}return false}
 document.addEventListener('pointerdown',e=>{const el=$('#pick');if(el&&!el.hidden&&!el.contains(e.target))setTimeout(closePick,0)},true);
 let flatG=null,roomG=null;
 /* ---------- Wohnung (Draufsicht gesamt) ---------- */
@@ -463,7 +480,7 @@ const RS={room:null,month:new Date().getMonth(),min:720,play:null,sun:false,heat
 function simDate(){return new Date(new Date().getFullYear(),RS.month,15,0,RS.min)} // Monatsmitte steht für den Monat
 function roomBox(r){const b=bboxOf(r.poly);const m=r.outdoor?.5:1.1;return [b[0]-m,b[1]-m,b[2]+m,b[3]+m]}
 let roomV=null;
-const OFF={};function offCanvas(k,w,h){let o=OFF[k];if(!o){o=OFF[k]=document.createElement('canvas')}if(o.width!==w||o.height!==h){o.width=w;o.height=h}const x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);return {o,x}}
+const ROOMC={};const OFF={};function offCanvas(k,w,h){let o=OFF[k];if(!o){o=OFF[k]=document.createElement('canvas')}if(o.width!==w||o.height!==h){o.width=w;o.height=h}const x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);return {o,x}}
 // Plan-Raster (i = x, j = y) → Bildschirm als affine Abbildung, damit ein kleines Bild weich hochskaliert werden kann
 function gridTransform(c,v,x0,y0,cell){const P0=v.P(x0,y0),PX=v.P(x0+cell,y0),PY=v.P(x0,y0+cell);c.transform(PX[0]-P0[0],PX[1]-P0[1],PY[0]-P0[0],PY[1]-P0[1],P0[0],P0[1])}
 // Lichtverteilung: mittlere Sonnenstunden je 20-cm-Feld, als kleines Bild berechnet und weich gezeichnet.
@@ -517,26 +534,28 @@ function drawRoom(){
   // Sonne weit weg am Bildrand, in ihrer Himmelsrichtung
   const sd=v.D(d[0],d[1]),L=Math.hypot(sd[0],sd[1])||1,ux=sd[0]/L,uy=sd[1]/L,cx=w/2,cy=h/2,m=20;
   const tx=ux?((ux>0?w-m:m)-cx)/ux:1e9,ty=uy?((uy>0?h-m:64)-cy)/uy:1e9,tt=Math.min(Math.abs(tx),Math.abs(ty)),sx=cx+ux*tt,sy=cy+uy*tt;
-  // Draußen: warmes Licht von der Sonnenseite und Lichtbahnen auf die Fenster
-  c.fillStyle='#0d0f14';c.fillRect(0,0,w,h);
-  // Haus: Böden und Möbel wie in echt; Nachbarräume stark, der Raum selbst leicht abgedunkelt (Schatten)
-  const {o:base,x:bx}=offCanvas('base',cv.width,cv.height);bx.setTransform(dpr,0,0,dpr,0,0);drawFloors(bx,v);drawFurniture(bx,v);
-  c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0);c.restore();
-  for(const q of ROOMS){polyPath(c,v,q.poly);c.fillStyle=q.id===r.id?'rgba(6,8,18,.45)':'rgba(11,12,16,.5)';c.fill()}
-  const key=r.id+RS.month+z,hm=RS.heatCache[key]||(RS.heatCache[key]=heatImage(r,z,RS.month));
-  c.save();polyPath(c,v,r.poly);c.clip();gridTransform(c,v,hm.x0,hm.y0,hm.cell);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(hm.im,0,0);c.restore();
+  // Alles, was sich beim Sonnenlauf nicht ändert, liegt fertig in zwei Bildern: unter und über dem Sonnenschleier
+  const hk=r.id+RS.month+z,hm=RS.heatCache[hk]||(RS.heatCache[hk]=heatImage(r,z,RS.month)),k0=[hk,cv.width,cv.height,!!RS.place].join();
+  if(ROOMC.k!==k0){ROOMC.k=k0;
+    const {o:un,x:u}=offCanvas('unter',cv.width,cv.height);u.setTransform(dpr,0,0,dpr,0,0);u.fillStyle='#0d0f14';u.fillRect(0,0,w,h);
+    // Böden und Möbel wie in echt; Nachbarräume stark, der Raum selbst leicht abgedunkelt (Schatten)
+    drawFloors(u,v);drawFurniture(u,v);
+    for(const q of ROOMS){polyPath(u,v,q.poly);u.fillStyle=q.id===r.id?'rgba(6,8,18,.45)':'rgba(11,12,16,.5)';u.fill()}
+    u.save();polyPath(u,v,r.poly);u.clip();gridTransform(u,v,hm.x0,hm.y0,hm.cell);u.imageSmoothingEnabled=true;u.imageSmoothingQuality='high';u.drawImage(hm.im,0,0);u.restore();
+    // Wände, Türen, Fenster; der Rest der Wohnung blendet mit Abstand zum Raum fast ganz aus
+    const {o:ub,x:b}=offCanvas('ueber',cv.width,cv.height);b.setTransform(dpr,0,0,dpr,0,0);drawStructure(b,v,{room:r.id,noFill:true});
+    const {o:fo,x:fx}=offCanvas('fade',cv.width,cv.height);fx.setTransform(dpr,0,0,dpr,0,0);fx.fillStyle='rgba(11,12,16,.96)';fx.fillRect(0,0,w,h);
+    fx.globalCompositeOperation='destination-out';fx.lineJoin='round';const wall=Math.max(6,.3*v.s);
+    for(let i=24;i>=1;i--){polyPath(fx,v,r.poly);fx.lineWidth=wall*2+i*i*.15;fx.strokeStyle='rgba(0,0,0,.075)';fx.stroke()}
+    polyPath(fx,v,r.poly);fx.lineWidth=wall*2;fx.strokeStyle='#000';fx.stroke();fx.fillStyle='#000';fx.fill();fx.globalCompositeOperation='source-over';
+    b.setTransform(1,0,0,1,0,0);b.drawImage(fo,0,0);ROOMC.un=un;ROOMC.ub=ub}
+  const lege=im=>{c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(im,0,0);c.restore()};
+  lege(ROOMC.un);
   // Sonnenlauf: nur ein heller Schleier dort, wo die Sonne gerade hinfällt
   if(up){const {o:mk,x}=offCanvas('sun',cv.width,cv.height);x.setTransform(dpr,0,0,dpr,0,0);
     x.save();polyPath(x,v,r.poly);x.clip();sunPatches(x,v,r,d,z,1);x.restore();
     c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=.3;c.drawImage(mk,0,0);c.restore()}
-  // Wände, Türen, Fenster; Nachbarräume gedämpft
-  drawStructure(c,v,{room:r.id,noFill:true});
-  // Fokus: der Rest der Wohnung blendet mit Abstand zum Raum fast ganz aus
-  {const {o:fo,x:fx}=offCanvas('fade',cv.width,cv.height);fx.setTransform(dpr,0,0,dpr,0,0);fx.fillStyle='rgba(11,12,16,.96)';fx.fillRect(0,0,w,h);
-    fx.globalCompositeOperation='destination-out';fx.lineJoin='round';const wall=Math.max(6,.3*v.s);
-    for(let i=24;i>=1;i--){polyPath(fx,v,r.poly);fx.lineWidth=wall*2+i*i*.15;fx.strokeStyle='rgba(0,0,0,.075)';fx.stroke()}
-    polyPath(fx,v,r.poly);fx.lineWidth=wall*2;fx.strokeStyle='#000';fx.stroke();fx.fillStyle='#000';fx.fill();fx.globalCompositeOperation='source-over';
-    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(fo,0,0);c.restore()}
+  lege(ROOMC.ub);
   // Kleine Sonne am Rand zeigt, woher das Licht kommt
   if(up){const y=Math.hypot(sx-w+30,sy-82)<38?122:sy;circ(c,sx,y,11,'rgba(255,207,74,.22)');circ(c,sx,y,5,'#ffe9a8')} // nicht auf den Kompass
   roomG=drawPlants(c,v,Object.entries(S.plants).filter(([id,p])=>p.room===r.id&&!(RS.place&&RS.place.id===id)),14,{labels:true,w,h,avoid:[{x:0,y:0,w,h:56},{x:w*.15,y:h-40,w:w*.7,h:40},{x:w-64,y:54,w:64,h:56}]});
@@ -587,32 +606,38 @@ function showLayer(name){
   const el=$('#L-'+name);if(!el)return;
   if(STACK.includes(name)){STACK.splice(STACK.indexOf(name),1)}
   STACK.push(name);
-  STACK.forEach((n,i)=>{$('#L-'+n).style.zIndex=30+i});
+  document.querySelectorAll('.layer.bye').forEach(e=>e.style.zIndex=29);STACK.forEach((n,i)=>{$('#L-'+n).style.zIndex=30+i});
   if(el.hidden){const hdr=$('#hdr').getBoundingClientRect().height;el.style.setProperty('--ox',lastO.x+'px');el.style.setProperty('--oy',(lastO.y-hdr)+'px');
-    el.classList.add('enter');el.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('enter')));
+    el.classList.add('enter');show(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('enter')));
     const lb=el.querySelector('.lb');if(lb&&scrollMem[name])lb.scrollTop=scrollMem[name]}
   tabState();
 }
-function hideLayer(name){const el=$('#L-'+name);if(!el||el.hidden)return;const lb=el.querySelector('.lb');if(lb)scrollMem[name]=lb.scrollTop;
-  el.hidden=true;const i=STACK.indexOf(name);if(i>=0)STACK.splice(i,1);if(name==='room'){stopPlay();RS.place=null;RS.mark=null;RS.sugg=null}tabState()}
-function topLayer(){if(!$('#flip').hidden)return 'card';return STACK[STACK.length-1]||null}
-function goBack(){if(closePick())return;const t=topLayer();
-  if(t==='card'){if($('#flip').classList.contains('turned'))$('#flip').classList.remove('turned');else closeCard()}
-  else if(t==='scan'){stopIdentify();if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan')}
-  else if(t)hideLayer(t);
+function hideLayer(name,ohne){ // ohne = Ebene ist schon aus dem Bild geschoben
+  const el=$('#L-'+name);if(!el||el.hidden)return;const lb=el.querySelector('.lb');if(lb)scrollMem[name]=lb.scrollTop;
+  if(ohne)el.hidden=true;else hide(el);const i=STACK.indexOf(name);if(i>=0)STACK.splice(i,1);if(name==='room'){stopPlay();RS.place=null;RS.mark=null;RS.sugg=null}tabState()}
+function topLayer(){if(!$('#roomDlg').hidden)return 'dlg';if(CARD)return 'card';return STACK[STACK.length-1]||null}
+function goBack(ohne){if(closePick())return;const t=topLayer();
+  if(t==='dlg'){hide($('#roomDlg'));return}
+  if(t==='card'){if($('#flip').classList.contains('turned')){$('#flip').classList.remove('turned');cardHint()}else closeCard()}
+  else if(t==='scan'){stopIdentify();if(SC.step===1&&SC.img&&!SC.edit){SC.img=null;SC.thumb=null;renderScan()}else if(SC.step>1&&SC.step<5&&!SC.edit){SC.step--;renderScan()}else hideLayer('scan',ohne)}
+  else if(t)hideLayer(t,ohne);
 }
-function closeAllLayers(){if(!$('#flip').hidden)closeCard();[...STACK].forEach(hideLayer)}
-let tbLast=null;
-function tabGlide(){
-  const on=document.querySelector('.tabbar .tb.on:not(.tbscan)'),ind=document.querySelector('.tabbar .tbi');if(!ind)return;
-  if(!on){ind.style.opacity='0';return}
-  const bar=on.parentNode.getBoundingClientRect(),r=on.getBoundingClientRect(),l=r.left-bar.left+2,rr=bar.right-r.right+2;
-  ind.classList.toggle('to-r',tbLast!=null&&l>tbLast);ind.classList.toggle('to-l',tbLast!=null&&l<tbLast);
-  ind.style.opacity='1';ind.style.setProperty('--l',l+'px');ind.style.setProperty('--r',rr+'px');tbLast=l;
-}
+function closeAllLayers(){hide($('#roomDlg'));if(CARD)closeCard();[...STACK].forEach(hideLayer)}
+function tabGlide(){const t=[...document.querySelectorAll('.tabbar .tb')],i=t.findIndex(b=>b.classList.contains('on')&&!b.classList.contains('tbscan')),ind=$('.tabbar .tbi');
+  ind.style.opacity=i<0?'0':'1';if(i>=0)ind.style.setProperty('--i',i)}
 function tabState(){const base=STACK.filter(n=>['list','water','opts','scan'].includes(n)).pop()||null;
   const m={tHome:!base,tList:base==='list'||base==='scan'&&!!SC.edit,tWater:base==='water',tOpts:base==='opts',tScan:base==='scan'&&!SC.edit};
-  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tileState();tabGlide()}
+  for(const [id,on] of Object.entries(m))$('#'+id).classList.toggle('on',on);tileState();tabGlide();$('#hdN').textContent=STACK.includes('room')&&RID[RS.room]?RID[RS.room].name:'Wohnung'}
+// Titel im Kopf: Übersicht der Räume. Beim Festlegen eines Platzes wechselt sie den Raum dafür.
+function openRooms(){const place=STACK.includes('room')&&RS.place,cur=STACK.includes('room')?RS.room:'';
+  const n=id=>Object.values(S.plants).filter(p=>p.room===id).length,z=k=>k?`${k} ${k===1?'Pflanze':'Pflanzen'}`:'keine Pflanzen';
+  $('#rdL').innerHTML=(place?'':`<button class="all${cur?'':' on'}" data-goroom="">Ganze Wohnung<small>${z(Object.keys(S.plants).length)}</small></button>`)
+    +ROOMS.map(r=>`<button data-goroom="${r.id}" class="${cur===r.id?'on':''}">${esc(r.name)}<small>${z(n(r.id))}</small></button>`).join('');
+  show($('#roomDlg'))}
+function goRoom(id){const place=STACK.includes('room')&&RS.place;hide($('#roomDlg'));
+  if(place){if(id!==RS.room)placeInRoom(id);return}
+  if(!id){closeAllLayers();return}
+  const b=$('#hdT').getBoundingClientRect();setOrigin(b.left+40,b.bottom);[...STACK].filter(l=>l!=='room').forEach(l=>hideLayer(l));openRoom(id,{})}
 function tabTo(name,btn){
   if(btn){const r=btn.getBoundingClientRect();setOrigin(r.left+r.width/2,r.top)}
   const t=topLayer();
@@ -631,8 +656,8 @@ function tileState(){document.querySelectorAll('.money button').forEach(b=>b.cla
 function renderHead(){
   const ps=Object.values(S.plants),tot=ps.length,due=ps.filter(isDue).length,bad=ps.filter(p=>p.ok&&p.ok!=='ok').length,fine=tot-due;
   const pct=tot?Math.round(fine/tot*100):0;
-  $('#cnt').textContent=fine;$('#tot').textContent=tot;$('#pct').textContent=tot?pct+' %':'–';
-  $('#pg').style.setProperty('--p',pct+'%');$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
+  $('#cnt').textContent=fine;$('#tot').textContent=tot;$('#pct').textContent=tot?pct+' %':'';
+  $('#pg').style.setProperty('--p',pct/100);$('#pg').classList.toggle('full',tot>0&&fine===tot);$('#pg').setAttribute('aria-valuenow',pct);
   $('#kAll').textContent=tot;$('#kDue').textContent=due;$('#kDue').className=due?'due':'';$('#kBad').textContent=bad;$('#kBad').className=bad?'warn':'';
   tileState();
   $('#empty').hidden=tot>0;
@@ -675,37 +700,75 @@ function water(id){
 }
 
 /* ---------- Detailkarte ---------- */
-let CARD=null,cardFrom=null;
-function cardRect(){const W=Math.min(innerWidth-32,420),H=Math.min(innerHeight-180,600);return {l:(innerWidth-W)/2,t:Math.max(60,(innerHeight-H-56)/2),w:W,h:H}}
-function cardHint(){const f=$('#flip'),h=$('#fHint');if(!h)return;const R=cardRect(),show=!f.hidden&&!f.classList.contains('turned')&&$('#ov').classList.contains('on');h.style.top=(R.t+R.h+14)+'px';h.classList.toggle('on',show)}
-new MutationObserver(cardHint).observe(document.getElementById('flip'),{attributes:true,attributeFilter:['class','hidden']});new MutationObserver(cardHint).observe(document.getElementById('ov'),{attributes:true,attributeFilter:['class']});
+let CARD=null,SEQ=[],closeT=0; // SEQ = Reihenfolge zum Blättern, so wie die Liste sie gerade zeigt
+function cardRect(){const oben=parseFloat(getComputedStyle($('#hdr')).paddingTop)+56, // Platz für den ×-Knopf unter dem sicheren Rand
+  W=Math.min(innerWidth-32,420),H=Math.min(innerHeight-oben-90,600);return {l:(innerWidth-W)/2,t:Math.max(oben,(innerHeight-H-56)/2),w:W,h:H}}
+function cardHint(){const f=$('#flip'),h=$('#fHint'),R=cardRect(),show=!!CARD&&!f.classList.contains('turned');h.style.top=(R.t+R.h+14)+'px';h.classList.toggle('on',show)}
+function put(f,R){Object.assign(f.style,{left:R.l+'px',top:R.t+'px',width:R.w+'px',height:R.h+'px'})}
+let cardPt=null;const zu=(r,R)=>`translate(${r.left-R.l}px,${r.top-R.t}px) scale(${r.width/R.w},${r.height/R.h})`;
+// Von wo die Karte wächst und wohin sie zurückgeht: Vorschaubild in der offenen Liste, sonst die angetippte Stelle
+function cardHome(id){const n=STACK[STACK.length-1],el=(n==='list'||n==='water')&&$(`#L-${n} .li[data-id="${id}"] .thumb`);if(el){const r=el.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)return r}
+  return cardPt&&cardPt.id===id?cardPt:null}
 function openCard(id,fromEl,pt){
-  CARD=id;const p=S.plants[id];if(!p)return;renderCard();
-  const f=$('#flip'),R=cardRect();f.classList.remove('turned');Object.assign(f.style,{left:R.l+'px',top:R.t+'px',width:R.w+'px',height:R.h+'px'});
-  const src=fromEl?fromEl.getBoundingClientRect():{left:(pt?pt.x:innerWidth/2)-20,top:(pt?pt.y:innerHeight/2)-20,width:40,height:40};cardFrom=src;
-  f.style.transition='none';f.style.transform=`translate(${src.left-R.l}px,${src.top-R.t}px) scale(${src.width/R.w},${src.height/R.h})`;
+  if(!S.plants[id])return;clearTimeout(closeT);swStill();CARD=id;const f=$('#flip'),R=cardRect();
+  const l=fromEl&&fromEl.closest('#lvList,#wBody');SEQ=l?[...l.querySelectorAll('.li')].map(e=>e.dataset.id):Object.keys(S.plants);
+  const src=fromEl?fromEl.getBoundingClientRect():{left:(pt?pt.x:innerWidth/2)-20,top:(pt?pt.y:innerHeight/2)-20,width:40,height:40};
+  cardPt={id,left:src.left,top:src.top,width:src.width,height:src.height};
+  renderCard();f.classList.remove('turned','bye');put(f,R);f.style.transition='none';f.style.opacity='';f.style.transform=RM()?'none':zu(src,R);
   f.hidden=false;$('#ov').hidden=false;$('#ovx').hidden=false;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.transform='none';$('#ov').classList.add('on')}));
-  LS.set('last',id);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(CARD!==id)return;f.style.transition='';f.style.transform='none';$('#ov').classList.add('on')}));
+  cardHint();LS.set('last',id);
 }
-function closeCard(){const f=$('#flip'),R=cardRect(),src=cardFrom;$('#ov').classList.remove('on');$('#ovx').hidden=true;
-  if(src)f.style.transform=`translate(${src.left-R.l}px,${src.top-R.t}px) scale(${src.width/R.w},${src.height/R.h})`;
-  setTimeout(()=>{f.hidden=true;$('#ov').hidden=true;f.classList.remove('turned');CARD=null},matchMedia('(prefers-reduced-motion:reduce)').matches?0:430)}
-function renderCard(){
-  const id=CARD,p=S.plants[id];if(!p)return;
-  $('#fFront').innerHTML=`<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span></div>`;
-  const L=x=>LVL[x];
-  $('#fBack').innerHTML=`<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
+function closeCard(){if(!CARD)return;const f=$('#flip'),R=cardRect();if(swGo)swTake();swStill();const r=cardHome(CARD);CARD=null;
+  f.classList.add('bye');f.classList.remove('turned');$('#ov').classList.remove('on');$('#ovx').hidden=true;cardHint();void f.offsetWidth;f.style.transition='';
+  if(RM())f.style.opacity='0';else if(r)f.style.transform=zu(r,R);else{f.style.transform=`translate(${R.w*.2}px,${R.h*.2}px) scale(.6)`;f.style.opacity='0'}
+  clearTimeout(closeT);closeT=setTimeout(()=>{f.hidden=true;$('#ov').hidden=true;f.style.opacity=''},RM()?180:430)}
+function frontHTML(id){const p=S.plants[id];
+  return `<div class="ph" ${p.img?`style="background-image:url('${p.img}')"`:''}>${p.img?'':ICON.leaf}</div><div class="cap"><b>${esc(p.n)}</b><span>${esc(RID[p.room]?RID[p.room].name:'ohne Platz')} · ${esc(dueTxt(p))}</span></div>`}
+function backHTML(id){const p=S.plants[id],L=x=>LVL[x];
+  return `<h3>${esc(p.n)}</h3><div class="sub">${esc(p.sci||'Art unbekannt')}</div>${badgeHTML(p)} ${isDue(p)?'<span class="badge b-w">heute gießen</span>':''}
     <div class="boxes"><div><span>Gießen</span><b>alle ${interval(p)} T.</b></div><div><span>Sonne (März)</span><b>${p.sunH.toFixed(1).replace('.',',')} h</b></div><div><span>Nächstes Mal</span><b>${isDue(p)?'Heute':esc(dFmt.format(parseDay(nextDay(p))))}</b></div></div>
     <dl class="kv"><dt>Platz</dt><dd>${esc(RID[p.room]?RID[p.room].name:'–')}, ${esc(HEIGHTS[p.h].n)}</dd><dt>Mag</dt><dd>${esc(L(p.l[0]))}${p.l[1]!==p.l[0]?' bis '+esc(L(p.l[1])):''}</dd>
     <dt>Gießabstand</dt><dd>Sommer ${p.w[0]} Tage, Winter ${p.w[1]} Tage</dd><dt>Zuletzt</dt><dd>${p.last?esc(dFmt.format(parseDay(p.last))):'noch nie'}</dd>${p.fam?`<dt>Familie</dt><dd>${esc(p.fam)}</dd>`:''}</dl>
     <p class="hint">${esc(p.t)}</p>
     <div class="acts"><button class="ib acc" data-c="water">${p.last===today()?'Heute gegossen ✓':'Gegossen'}</button><button class="ib" data-c="sim">Sonne ansehen</button><button class="ib" data-c="move">Platz ändern</button><button class="ib" data-c="edit">Werte anpassen</button></div>
-    <div class="dz"><button class="ib wide danger hold" id="cDel">Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`;
+    <div class="dz"><button class="ib wide danger hold" data-del>Halten: Pflanze löschen</button><p class="hint">Löscht die Pflanze und ihre Erinnerung. Du kannst es danach kurz rückgängig machen.</p></div>`}
+function renderCard(){
+  const id=CARD,p=S.plants[id];if(!p)return;
+  $('#fFront').innerHTML=frontHTML(id);$('#fBack').innerHTML=backHTML(id);
   PIX.get(id).then(u=>{if(u&&CARD===id){const ph=$('#fFront .ph');if(ph)ph.style.backgroundImage=`url("${u}")`}});
-  holdBtn($('#cDel'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];delete S.plants[id];dropPix(id);closeCard();change('p:'+id);
+  holdBtn($('#fBack [data-del]'),'Zum Löschen gedrückt halten',()=>{const bak=S.plants[id];closeCard();delete S.plants[id];dropPix(id);change('p:'+id);
     toastAct(`${bak.n} gelöscht`,'Rückgängig',()=>{S.plants[id]=bak;change('p:'+id)})});
 }
+/* Wischen auf der Karte: hängt am Finger, nimmt Schwung mit, federt am Ende und lässt sich mitten in der Bewegung greifen.
+   Links und rechts liegen die Nachbarkarten (#gPrev, #gNext) außerhalb des Bildes bereit. */
+let swX=0,swD=0,swStop=null,swGo=0,swJust=-1e4;
+const nb=d=>{const i=SEQ.indexOf(CARD);if(i<0)return null;for(let k=i+d;k>=0&&k<SEQ.length;k+=d)if(S.plants[SEQ[k]])return SEQ[k];return null};
+function swPos(x){swX=x;for(const [q,o] of [['#flip',0],['#gPrev',-swD],['#gNext',swD]]){const e=$(q);e.style.transition='none';e.style.transform=`translateX(${x+o}px)`}}
+function swReady(){const R=cardRect(),turned=$('#flip').classList.contains('turned');swD=Math.max(R.w+16,(innerWidth+R.w)/2+16);
+  for(const [q,d] of [['#gPrev',-1],['#gNext',1]]){const g=$(q),id=nb(d);g.hidden=!id;if(!id)continue;put(g,R);
+    g.innerHTML=turned?`<div class="face back" style="transform:none">${backHTML(id)}</div>`:`<div class="face front">${frontHTML(id)}</div>`}}
+function swStill(){if(swStop)swStop();swStop=null;swGo=0;swX=0;$('#gPrev').hidden=$('#gNext').hidden=true;$('#flip').classList.remove('sw')}
+function swTake(){const id=nb(swGo);swGo=0;if(!id)return;CARD=id;renderCard();$('#fBack').scrollTop=0;cardHint();LS.set('last',id)}
+// Laufende Bewegung anhalten und an der sichtbaren Stelle übernehmen
+function swGrab(){if(swStop){swStop();swStop=null}if(swGo){const d=swGo;swTake();swX+=d*swD}swReady();swPos(swX)}
+function swipeCard(dir,v){if(dir)haptic(8);swGo=dir;swStop=glide(swX,-dir*swD,v,swPos,()=>{swStop=null;if(!CARD)return;if(dir)swTake();swStill();$('#flip').style.transform='none'})}
+function jumpCard(d){if(!nb(d))return;swStill();$('#flip').style.transition='none';$('#flip').style.transform='none';swGo=d;swTake()} // Pfeiltasten: ohne Bewegung
+{let g=null;const f=$('#flip'),fang=e=>{g.h=true;f.classList.add('sw');try{f.setPointerCapture(e.pointerId)}catch(x){}};
+  const down=e=>{if(!e.isPrimary||e.button||!CARD||e.target.closest('.hold'))return;g={id:e.pointerId,x:e.clientX,y:e.clientY,x0:0,h:false,sp:speedo()};
+    if(swStop){swGrab();g.x0=swX;fang(e)}};
+  const move=e=>{if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.h){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dx)<=Math.abs(dy)){g=null;return}swGrab();g.x=e.clientX;g.x0=swX;fang(e);g.sp.add(e.clientX);return}
+    g.sp.add(e.clientX);let x=g.x0+dx;if((x<0&&!nb(1))||(x>0&&!nb(-1)))x=rubber(x,innerWidth);swPos(x)};
+  const up=e=>{if(!g||g.id!==e.pointerId)return;const o=g;g=null;
+    if(!o.h){if(e.type==='pointerup'&&!e.target.closest('button')){ohneKlick();if(e.target.id==='ov')closeCard();else if(!f.classList.contains('turned')){f.classList.add('turned');cardHint()}}return}
+    swJust=performance.now();if(!CARD)return;
+    const v=e.type==='pointerup'?o.sp.get():0,to=swX+fling(v),dir=to<-swD/2&&swX<o.x0?1:to>swD/2&&swX>o.x0?-1:0;swipeCard(dir&&nb(dir)?dir:0,v)};
+  for(const q of ['#flip','#ov']){const e=$(q);e.addEventListener('pointerdown',down);e.addEventListener('pointermove',move);e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up)}
+  // Antippen zählt schon beim Loslassen: kurz nach einem Wisch liefert der Browser keinen Klick. Ein Klick, der doch noch folgt, zählt nicht.
+  const ohneKlick=()=>{swJust=performance.now()+240};document.addEventListener('pointerdown',()=>{swJust=-1e4},true); // ein neuer Tipp zählt wieder
+  $('#ovx').addEventListener('pointerup',e=>{if(e.isPrimary&&!e.button){ohneKlick();goBack()}});
+  document.addEventListener('click',e=>{if(performance.now()-swJust<60){e.stopPropagation();e.preventDefault()}},true)}
 function cardAct(a){const id=CARD,p=S.plants[id];if(!p)return;
   if(a==='water'){water(id);renderCard();return}
   closeCard();
@@ -714,12 +777,6 @@ function cardAct(a){const id=CARD,p=S.plants[id];if(!p)return;
   if(a==='move'){startScan({edit:id,step:3})}
   if(a==='edit'){startScan({edit:id,step:6})}
 }
-// Wischen auf der Karte: links/rechts zum Nachbarn
-let swX=null;
-function cardSwipe(dir){const ids=Object.keys(S.plants);const i=ids.indexOf(CARD);const j=i+dir;if(j<0||j>=ids.length)return;
-  const f=$('#flip');f.style.transform=`translateX(${-dir*40}px)`;f.style.opacity='.4';setTimeout(()=>{CARD=ids[j];renderCard();f.classList.remove('turned');f.style.transition='none';f.style.transform=`translateX(${dir*40}px)`;
-    requestAnimationFrame(()=>{f.style.transition='';f.style.transform='none';f.style.opacity=''})},160)}
-
 /* ---------- Fotos in voller Größe: nur auf diesem Handy (IndexedDB), nicht im Sync ---------- */
 const PIX=(()=>{let dbp=null;
   const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('pp-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>{dbp=null;rej(r.error)}}));
@@ -744,7 +801,7 @@ function startScan(o){
   if(SC.step===3&&SC.room){renderScan();showLayer('scan');placeInRoom(SC.room);return}
   renderScan();showLayer('scan');
 }
-function stepsHTML(){const k=SC.step===1?(SC.img?2:1):Math.min(SC.step+1,5);return `<div class="steps" aria-label="Schritt ${k} von 5">${[1,2,3,4,5].map(i=>`<i class="${i<=k?'on':''}"></i>`).join('')}</div>`}
+function stepsHTML(){const k=SC.step===1?(SC.img?2:1):Math.min(SC.step+1,5);return `<div class="steps" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=k?'on':''}"></i>`).join('')}</div><div class="stn">Schritt ${k} von 5</div>`}
 function renderScan(){
   const B=$('#scBody'),F=$('#scFoot');F.innerHTML='';F.hidden=false;
   $('#scT').textContent=SC.edit?(SC.step===6?'Werte anpassen':'Platz ändern'):'Neue Pflanze';
@@ -852,7 +909,7 @@ async function checkSpot(){
 function verdictHTML(a,p,withSugg,sugg){
   const f=x=>x.toFixed(1).replace('.',','),ok=a.ok==='ok';
   let h=`<div class="verdict ${ok?'ok':'bad'}"><div class="vh"><span class="vi">${ok?ICON.check:'!'}</span><h3>${ok?'Guter Platz':a.ok==='dunkel'?'Zu dunkel':'Zu viel Sonne'}</h3>
-    <span class="vsun" title="Stunden direkte Sonne">☀ ${f(a.eq.sunH)} h im März</span></div>
+    <span class="vsun" title="Stunden direkte Sonne">${ICON.sun}${f(a.eq.sunH)} h im März</span></div>
     <div class="vs">${esc(verdictText(a,p))}${a.winterLow&&ok?' Im Winter wird es knapp, dann näher ans Fenster rücken.':''}</div>
     <details class="vd"><summary>Sonne im Jahresverlauf ›</summary><div>März ${f(a.eq.sunH)} h · Juni ${f(a.su.sunH)} h · Dez. ${f(a.wi.sunH)} h direkte Sonne, im März Ø ${Math.round(a.eq.lux/100)*100} Lux</div></details>`;
   if(withSugg&&!ok){h+=sugg?`<div class="vsug">Besser: <b>${esc(RID[sugg.room].name)}</b>, dort ${esc(LVL[sugg.a.lv])}${sugg.room===RS.room?' (grüner Kreis)':''}</div><div class="vacts"><button class="ib" id="vKeep">Hier lassen</button><button class="ib" id="vSugg">Vorschlag nehmen</button></div><button class="lnk" id="vOther">Anderen Raum wählen</button>`:'<div class="vsug">Einen besseren Platz habe ich nicht gefunden. Eine Pflanzenlampe könnte helfen.</div>'}
@@ -873,48 +930,48 @@ function savePlant(){
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function renderOpts(){
-  const st=S.push.sub?`<div class="status ok" id="oPushInfo">${pushHere()?'Eingeschaltet auf diesem Gerät.':'Eingeschaltet auf einem anderen Gerät.'}</div>`:S.push.on?'<div class="status err">Die Verbindung zum Handy ist verloren. Tippe auf „Mitteilungen neu verbinden“.</div>':'<div class="status">Ausgeschaltet.</div>';
+  const st=S.push.sub?`<small id="oPushInfo">${pushHere()?'Eingeschaltet auf diesem Gerät':'Eingeschaltet auf einem anderen Gerät'}</small>`:S.push.on?'<small class="er">Verbindung zum Handy verloren, bitte unten neu verbinden</small>':'<small>Ausgeschaltet</small>';
   const need=!isStandalone()?'<div class="status">Mitteilungen gehen nur, wenn die App vom Home-Bildschirm gestartet wird: Safari → Share → „Add to Home Screen“.</div>':!pushOK()?'<div class="status err">Dieses Gerät unterstützt keine Web-Mitteilungen (iOS 16.4 oder neuer nötig).</div>':'';
   $('#oBody').innerHTML=`
-  <h3>Gieß-Mitteilungen</h3>${st}
-  <details ${S.push.on?'open':''}><summary>${S.push.on?'Einstellungen':'Einschalten'}</summary>
+  <h3>Synchronisierung</h3>
+  <div class="og"><div class="rw"><span class="sync ${syncState.cls}" id="oSync"><i></i><span>${esc(syncState.txt)}</span></span></div>
+  <details><summary>Mit privatem Daten-Repo verbinden</summary>
+    <p class="hint">Die Pflanzen liegen im privaten Repo, damit der tägliche Zeitplan weiß, was zu gießen ist. Ohne Verbindung speichert die App nur auf diesem Gerät.</p>
+    <label class="f" for="ghUser">GitHub-Benutzer</label><input id="ghUser" maxlength="39" autocomplete="off" value="${esc(CFG.user||'BenediktCohaupt')}">
+    <label class="f" for="ghRepo">Daten-Repository</label><input id="ghRepo" maxlength="100" autocomplete="off" value="${esc(CFG.repo||'pflanzenplan-daten')}">
+    <label class="f" for="ghTok">Zugangsschlüssel (beginnt mit github_pat_)</label><input id="ghTok" type="password" maxlength="255" autocomplete="off" placeholder="github_pat_…" value="${esc(CFG.tok||'')}">
+    <div class="err" id="ghErr"></div>
+    <button class="ib wide${connected()?'':' acc'}" id="btnConnect" style="margin-top:10px">Verbinden</button>
+    ${connected()?'<div class="dz"><button class="ib wide danger hold" id="btnDisconnect">Halten: Trennen</button><p class="hint">Entfernt den Zugangsschlüssel von diesem Gerät. Die Pflanzen bleiben erhalten.</p></div>':''}
+  </details></div>
+
+  <h3>Pflanzenerkennung (Pl@ntNet)</h3>
+  <div class="og"><div class="rw"><span><b>${CFG.pnKey?'Bereit':'Noch kein Schlüssel'}</b><small>${CFG.pnKey?'Schlüssel ist eingetragen':'Ohne ihn kannst du Namen von Hand eingeben'}</small></span></div>
+  <details><summary>Schlüssel eintragen</summary>
+    <ol class="st"><li>Auf my.plantnet.org anmelden → Settings → API key.</li><li>Häkchen bei „Expose my API key“ setzen.</li><li>Bei „Authorized domains“ <code>https://benediktcohaupt.github.io</code> eintragen und speichern.</li><li>Schlüssel kopieren und hier einfügen.</li></ol>
+    <label class="f" for="oPn">API-Schlüssel</label><input id="oPn" type="password" maxlength="64" autocomplete="off" value="${esc(CFG.pnKey||'')}"><div class="err" id="oPnErr"></div>
+    <button class="ib wide" id="oPnSave" style="margin-top:8px">Schlüssel speichern</button></details></div>
+
+  <h3>Gieß-Mitteilungen</h3><div class="og"><div class="rw"><span><b id="oSwL">Ans Gießen erinnern</b>${st}</span><button class="swt" id="oSw" role="switch" title="Gieß-Mitteilungen" aria-checked="${S.push.on}" aria-labelledby="oSwL"><i></i></button></div>
+  <details id="oPushD"><summary>Einstellungen</summary>
   ${S.push.sub?'':need}
   <label class="f" for="oHour">Mitteilung frühestens um</label><select id="oHour">${Array.from({length:18},(_,i)=>i+5).map(h=>`<option value="${h}" ${S.push.hour===h?'selected':''}>${h}:00 Uhr</option>`).join('')}</select>
   <p class="hint">Den Zeitplan startet GitHub kostenlos, aber unpünktlich: Die Mitteilung kommt oft ein bis zweieinhalb Stunden später. Dafür muss auch die Synchronisierung unten verbunden sein.</p>
   <label class="f" for="oPub">Öffentlicher Push-Schlüssel (VAPID)</label><input id="oPub" maxlength="100" autocomplete="off" value="${esc(S.push.pub)}" placeholder="B…"><div class="err" id="oPubErr"></div>
-  <button class="ib acc wide" id="oPush" style="margin-top:12px">${S.push.on?'Mitteilungen neu verbinden':'Mitteilungen einschalten'}</button>
-  ${S.push.on?`<div class="row" style="margin-top:8px">${pushHere()?'<button class="ib" id="oTest" style="flex:1">Test senden</button>':''}<button class="ib" id="oOff" style="flex:1">Ausschalten</button></div>`:''}
+  ${S.push.on?`<div class="row" style="margin-top:12px"><button class="ib" id="oPush" style="flex:1">Neu verbinden</button>${pushHere()?'<button class="ib" id="oTest" style="flex:1">Test senden</button>':''}</div>`:''}
   </details>
   <details><summary>Push-Schlüssel erzeugen (einmalig)</summary>
     <ol class="st"><li>Auf „Schlüsselpaar erzeugen“ tippen.</li><li>Den <b>privaten</b> Schlüssel im Daten-Repo als Secret <code>VAPID_PRIVATE_KEY</code> speichern (Settings → Secrets and variables → Actions → New repository secret).</li><li>Den öffentlichen Schlüssel ebenso als <code>VAPID_PUBLIC_KEY</code>. Er steht danach auch oben im Feld.</li></ol>
     <button class="ib wide" id="oGen">Schlüsselpaar erzeugen</button>
     <div id="oKeys" hidden><label class="f" for="oPriv">Privater Schlüssel (nur einmal sichtbar, nirgends sonst speichern)</label><textarea id="oPriv" rows="2" readonly></textarea><button class="ib wide" id="oCopyPriv" style="margin-top:6px">Privaten Schlüssel kopieren</button>
     <label class="f" for="oPubN">Öffentlicher Schlüssel</label><textarea id="oPubN" rows="3" readonly></textarea><button class="ib wide" id="oCopyPub" style="margin-top:6px">Öffentlichen Schlüssel kopieren</button></div>
-  </details>
+  </details></div>
 
-  <h3>Pflanzenerkennung (Pl@ntNet)</h3>
-  <div class="status ${CFG.pnKey?'ok':''}">${CFG.pnKey?'Schlüssel ist eingetragen.':'Noch kein Schlüssel. Ohne ihn kannst du Namen von Hand eingeben.'}</div>
-  <details ${CFG.pnKey?'':'open'}><summary>Schlüssel eintragen</summary>
-    <ol class="st"><li>Auf my.plantnet.org anmelden → Settings → API key.</li><li>Häkchen bei „Expose my API key“ setzen.</li><li>Bei „Authorized domains“ <code>https://benediktcohaupt.github.io</code> eintragen und speichern.</li><li>Schlüssel kopieren und hier einfügen.</li></ol>
-    <label class="f" for="oPn">API-Schlüssel</label><input id="oPn" type="password" maxlength="64" autocomplete="off" value="${esc(CFG.pnKey||'')}"><div class="err" id="oPnErr"></div>
-    <button class="ib wide" id="oPnSave" style="margin-top:8px">Schlüssel speichern</button></details>
-
-  <h3>Synchronisierung</h3>
-  <div class="status"><span class="sync ${syncState.cls}" id="oSync"><i></i><span>${esc(syncState.txt)}</span></span></div>
-  <details ${connected()?'':'open'}><summary>Mit privatem Daten-Repo verbinden</summary>
-    <p class="hint">Die Pflanzen liegen im privaten Repo, damit der tägliche Zeitplan weiß, was zu gießen ist. Ohne Verbindung speichert die App nur auf diesem Gerät.</p>
-    <label class="f" for="ghUser">GitHub-Benutzer</label><input id="ghUser" maxlength="39" autocomplete="off" value="${esc(CFG.user||'BenediktCohaupt')}">
-    <label class="f" for="ghRepo">Daten-Repository</label><input id="ghRepo" maxlength="100" autocomplete="off" value="${esc(CFG.repo||'pflanzenplan-daten')}">
-    <label class="f" for="ghTok">Zugangsschlüssel (beginnt mit github_pat_)</label><input id="ghTok" type="password" maxlength="255" autocomplete="off" placeholder="github_pat_…" value="${esc(CFG.tok||'')}">
-    <div class="err" id="ghErr"></div>
-    <div class="row" style="margin-top:10px"><button class="ib" id="btnConnect" style="flex:1">Verbinden</button><button class="ib" id="btnDisconnect" style="flex:1">Trennen</button></div>
-  </details>
-
-  <details><summary>Datensicherung, Quellen & Technik</summary>
+  <h3>Sonstiges</h3><div class="og"><details><summary>Datensicherung, Quellen & Technik</summary>
     <div class="row"><button class="ib" id="bkCopy" style="flex:1">Sicherung kopieren</button><button class="ib" id="bkPaste" style="flex:1">Sicherung einfügen</button></div>
     <textarea id="bkTxt" rows="3" maxlength="2000000" placeholder="Sicherung hier einfügen" hidden style="margin-top:8px"></textarea><button class="ib wide hold" id="bkApply" hidden style="margin-top:6px">Halten: Sicherung übernehmen</button>
     <p class="hint">Grundriss: magicplan-Scan vom 19.12.2026 (Wände, 8 Fenster, 9 Türen). Ausrichtung: Balkon 100° (Osten). Sonnenstand: NOAA-Näherung für Dortmund. Darüber liegender Balkon (4 × 1 m) und Sichtschutz sind in der Verschattung berücksichtigt. Erkennung: Pl@ntNet (500 Erkennungen pro Tag kostenlos). Pflegewerte: eingebaute Tabelle für gängige Zimmerpflanzen, je Pflanze anpassbar.</p>
-  </details>`;
+  </details></div>`;
   bindOpts();pushCheck();
 }
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -922,10 +979,9 @@ const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 function bindOpts(){
   $('#oHour').onchange=e=>{S.push.hour=int(e.target.value,5,22);change('push');toast(`Mitteilung frühestens um ${S.push.hour}:00 Uhr`)};
   $('#oPub').oninput=e=>{const v=e.target.value.trim();$('#oPubErr').textContent=v&&!okB64u(v,80,100)?'Der Schlüssel ist 87 Zeichen lang und beginnt meist mit „B“.':''};
-  $('#oPush').onclick=enablePush;
+  if($('#oPush'))$('#oPush').onclick=enablePush;
+  $('#oSw').onclick=()=>{if(S.push.on)pushOff();else{$('#oPushD').open=true;enablePush()}};
   if($('#oTest'))$('#oTest').onclick=async()=>{const reg=await navigator.serviceWorker.ready;reg.showNotification('Pflanzenplan',{body:'So sehen die Gieß-Mitteilungen aus.',icon:'icon-192.png',tag:'test'})};
-  if($('#oOff'))$('#oOff').onclick=async()=>{const hier=pushHere();S.push.on=false;S.push.sub=null;S.push.subPub='';LS.del('pushEp');change('push');renderOpts();toast('Mitteilungen ausgeschaltet');
-    if(hier)try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}};
   $('#oGen').onclick=async()=>{try{const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
       const pub=b64u(await crypto.subtle.exportKey('raw',k.publicKey)),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
       $('#oPriv').value=jwk.d;$('#oPubN').value=pub;$('#oPub').value=pub;$('#oKeys').hidden=false;S.push.pub=pub;change('push');toast('Schlüsselpaar erzeugt – privaten jetzt als Secret speichern')}
@@ -937,19 +993,21 @@ function bindOpts(){
   $('#btnConnect').onclick=()=>{const u=$('#ghUser').value.trim(),r=$('#ghRepo').value.trim(),t=$('#ghTok').value.trim();
     $('#ghErr').textContent=!okUser(u)?'Benutzername prüfen':!okRepo(r)?'Repository-Name prüfen':!okTok(t)?'Der Schlüssel beginnt mit github_pat_':'';
     if($('#ghErr').textContent)return;CFG={...CFG,user:u,repo:r,tok:t};LS.set('cfg',CFG);photoUp=new Set();LS.del('fotos');pullState().then(renderOpts)};
-  $('#btnDisconnect').onclick=()=>{const k=CFG.pnKey;CFG={pnKey:k};LS.set('cfg',CFG);syncUI('','Nur lokal');renderOpts();toast('Getrennt – speichert nur noch auf diesem Gerät')};
+  if($('#btnDisconnect'))holdBtn($('#btnDisconnect'),'Zum Trennen gedrückt halten',()=>{const k=CFG.pnKey;CFG={pnKey:k};LS.set('cfg',CFG);syncUI('',LOKAL);renderOpts();toast('Getrennt – speichert nur noch auf diesem Gerät')});
   $('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sicherung kopiert')}catch(e){toast('Kopieren nicht erlaubt')}};
   $('#bkPaste').onclick=()=>{$('#bkTxt').hidden=false;$('#bkApply').hidden=false;$('#bkTxt').focus()};
   holdBtn($('#bkApply'),'Zum Übernehmen gedrückt halten',()=>{let j;try{j=JSON.parse($('#bkTxt').value)}catch(e){toast('Das ist keine gültige Sicherung');return}
     const bak=S;S=cleanS(j);Object.keys(S.plants).forEach(id=>mark('p:'+id));Object.keys(bak.plants).forEach(id=>mark('p:'+id));mark('push');saveLocal();renderAll();schedulePush();
     toastAct(`Sicherung übernommen (${Object.keys(S.plants).length} Pflanzen)`,'Rückgängig',()=>{[...Object.keys(S.plants),...Object.keys(bak.plants)].forEach(id=>mark('p:'+id));mark('push');S=bak;saveLocal();renderAll();schedulePush()})});
 }
+async function pushOff(){const hier=pushHere();S.push.on=false;S.push.sub=null;S.push.subPub='';LS.del('pushEp');change('push');renderOpts();toast('Mitteilungen ausgeschaltet');
+    if(hier)try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}}
 async function enablePush(){
   const pub=$('#oPub').value.trim();
   if(!isStandalone()){toast('Bitte zuerst zum Home-Bildschirm hinzufügen und von dort öffnen');return}
   if(!pushOK()){toast('Dieses Gerät unterstützt keine Web-Mitteilungen');return}
   if(!okB64u(pub,80,100)){$('#oPubErr').textContent='Zuerst den öffentlichen Push-Schlüssel eintragen oder unten erzeugen.';return}
-  const btn=$('#oPush');btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  $('#oSw').disabled=true;
   try{
     const perm=await Notification.requestPermission();
     if(perm!=='granted'){toast('Mitteilungen wurden nicht erlaubt. In den iPhone-Einstellungen → Notifications → Pflanzenplan einschalten.');renderOpts();return}
@@ -971,12 +1029,12 @@ async function refreshSub(){if(!pushHere()||!pushOK())return;try{const reg=await
 // Rückmeldung des Zeitplans (sent.json), damit „eingeschaltet“ nicht mehr verspricht als ankommt
 async function pushCheck(){if(!S.push.sub||!connected())return;let d;try{const f=await readFile('sent.json');d=f&&f.data}catch(e){return}
   const e=$('#oPushInfo');if(!e||!d||typeof d!=='object')return;
-  if(d.err==='schluessel'){e.className='status err';e.textContent='Es kommt noch nichts an: Im Daten-Repo fehlen die beiden Push-Schlüssel (siehe „Push-Schlüssel erzeugen“).'}
-  else if(d.gone===true){e.className='status err';e.textContent='Die Verbindung zum Handy ist abgelaufen. Tippe auf „Mitteilungen neu verbinden“.'}
-  else if(okDate(d.date))e.textContent+=` Zuletzt geprüft: ${dFmt.format(parseDay(d.date))}`}
+  if(d.err==='schluessel'){e.className='er';e.textContent='Es kommt noch nichts an: Im Daten-Repo fehlen die beiden Push-Schlüssel (siehe „Push-Schlüssel erzeugen“).'}
+  else if(d.gone===true){e.className='er';e.textContent='Die Verbindung zum Handy ist abgelaufen. Tippe unten auf „Neu verbinden“.'}
+  else if(okDate(d.date))e.textContent+=` · zuletzt geprüft: ${dFmt.format(parseDay(d.date))}`}
 
 /* ---------- Gesamt ---------- */
-function renderAll(){renderHead();drawFlat();if(!$('#L-list').hidden)renderList();if(!$('#L-water').hidden)renderWater();if(!$('#L-room').hidden)drawRoom();if(CARD&&!$('#flip').hidden)renderCard()}
+function renderAll(){renderHead();drawFlat();if(!$('#L-list').hidden)renderList();if(!$('#L-water').hidden)renderWater();if(!$('#L-room').hidden)drawRoom();if(CARD&&S.plants[CARD])renderCard()}
 
 /* ---------- Ereignisse ---------- */
 $('#flat').addEventListener('click',tapFlat);
@@ -994,6 +1052,7 @@ document.addEventListener('click',e=>{
   const op=t.closest('[data-open]');if(op){openCard(op.dataset.open,op.closest('.li').querySelector('.thumb'));return}
   const w=t.closest('[data-water]');if(w){const id=w.dataset.water;const p=S.plants[id];if(p&&p.last!==today()){w.classList.add('on');water(id);setTimeout(renderWater,500)}else toast('Heute schon gegossen');return}
   const tp=t.closest('[data-top]');if(tp){tp.parentNode.querySelector('.lb').scrollTo({top:0,behavior:RM()?'auto':'smooth'});return}
+  const gr=t.closest('[data-goroom]');if(gr){goRoom(gr.dataset.goroom);return}
   const c=t.closest('[data-c]');if(c){cardAct(c.dataset.c);return}
   // Scan-Schritte
   if(t.closest('#scRe')){SC.img=null;SC.thumb=null;SC.err='';renderScan();return}
@@ -1019,7 +1078,6 @@ document.addEventListener('click',e=>{
   if(t.closest('#vSugg')){const s=SC.sugg;if(!s)return;SC.room=s.room;SC.x=s.x;SC.y=s.y;SC.as=s.a;RS.mark={x:s.x,y:s.y};
     if(RS.room!==s.room){openRoom(s.room,{place:{h:SC.h,id:SC.edit},mark:{x:s.x,y:s.y}})}RS.sugg=null;
     $('#verdictBox').innerHTML=verdictHTML(s.a,SC.pick,false);$('#rfMain').hidden=false;$('#roomFoot').hidden=false;$('#rfMain').textContent='Speichern';$('#rfMain').dataset.mode='save';$('#rfMain').classList.add('acc');$('#rfMain').disabled=false;drawRoom();return}
-  if(t.closest('#scCamBtn')){return}
 });
 $('#fCam').onchange=e=>onPhoto(e.target.files[0]);$('#fPick').onchange=e=>onPhoto(e.target.files[0]);
 $('#rfMain').onclick=()=>{if($('#rfMain').dataset.mode==='save'){savePlant()}else checkSpot()};
@@ -1031,27 +1089,45 @@ $('#tRange').oninput=e=>{stopPlay();RS.min=+e.target.value;drawRoom()};
 $('#play').onclick=()=>{if(RS.play)stopPlay();else startPlay()};
 $('#sunOpen').onclick=()=>{if(RM()){showSun(true);drawRoom()}else{RS.min=+$('#tRange').min;startPlay()}};
 $('#sunHide').onclick=()=>{showSun(false);drawRoom()};
-$('#flip').addEventListener('click',e=>{if(e.target.closest('button'))return;if(!$('#flip').classList.contains('turned'))$('#flip').classList.add('turned')});
-$('#flip').addEventListener('pointerdown',e=>{swX=e.clientX});
-$('#flip').addEventListener('pointerup',e=>{if(swX==null)return;const dx=e.clientX-swX;swX=null;if(Math.abs(dx)>60)cardSwipe(dx<0?1:-1)});
-$('#ov').onclick=closeCard;$('#ovx').onclick=goBack;
+$('#flip').addEventListener('click',e=>{if(e.target.closest('button'))return;if(!$('#flip').classList.contains('turned')){$('#flip').classList.add('turned');cardHint()}});
+$('#ov').onclick=closeCard;$('#ovx').onclick=()=>goBack();$('#hdT').onclick=openRooms;$('#roomDlg').onclick=e=>{if(e.target.id==='roomDlg')goBack()};
 document.querySelectorAll('.layer .lb').forEach(lb=>lb.addEventListener('scroll',()=>{const b=lb.parentNode.querySelector('.totop');if(b)b.classList.toggle('on',lb.scrollTop>400)},{passive:true}));
-addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
-// Wischen vom linken Rand = zurück
-let edge=null;addEventListener('touchstart',e=>{const t=e.touches[0];edge=t.clientX<22?{x:t.clientX,y:t.clientY}:null},{passive:true});
-addEventListener('touchend',e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>80&&Math.abs(t.clientY-edge.y)<60)goBack();edge=null},{passive:true});
+addEventListener('keydown',e=>{if(e.key==='Escape')goBack();else if(CARD&&topLayer()==='card'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))jumpCard(e.key==='ArrowLeft'?-1:1)});
+/* Vom linken Rand nach rechts wischen = zurück: die Ebene hängt am Finger, nimmt Schwung mit und lässt sich wieder greifen.
+   Touch- statt Pointer-Events, weil erst beim Ziehen feststeht, ob gescrollt oder gewischt wird. */
+{let g=null,run=null; // run = Ebene, die gerade ausläuft
+  const ebene=()=>{const t=topLayer();if(!t||t==='card'||t==='dlg')return null;return t==='scan'&&!SC.edit&&SC.step<5&&(SC.step>1||SC.img)?$('#scBody'):$('#L-'+t)}; // im Ablauf geht es nur einen Schritt zurück
+  const zieh=(el,x)=>{el.style.transition='none';el.style.transform=`translateX(${x}px)`};
+  const frei=el=>{el.style.transform='';el.classList.remove('edge');void el.offsetWidth;el.style.transition=''};
+  const ende=()=>{document.removeEventListener('touchmove',move);const o=g;g=null;return o};
+  const move=e=>{if(!g||e.touches.length!==1)return;const p=e.touches[0],dx=p.clientX-g.sx,dy=p.clientY-g.sy;
+    if(!g.on){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(dx<=Math.abs(dy)){ende();return}
+      g.on=true;g.sx=p.clientX;g.el.classList.add('edge');g.sp.add(p.clientX);if(e.cancelable)e.preventDefault();return}
+    if(e.cancelable)e.preventDefault();g.sp.add(p.clientX);g.x=Math.max(0,g.x0+dx);zieh(g.el,g.x)};
+  const aus=(el,x,v,back)=>{const o=run={el,x,stop:null};
+    o.stop=glide(x,back?innerWidth:0,v,y=>{o.x=y;zieh(el,y)},()=>{if(run===o)run=null;if(back)goBack(true);frei(el)})};
+  document.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){const o=ende();if(o&&o.on)aus(o.el,o.x,0,false);return}
+    const p=e.touches[0];
+    if(run){const o=run;run=null;o.stop();g={el:o.el,sx:p.clientX,sy:p.clientY,x0:o.x,x:o.x,on:true,sp:speedo()}}
+    else{const el=p.clientX<22&&ebene();if(!el)return;g={el,sx:p.clientX,sy:p.clientY,x0:0,x:0,on:false,sp:speedo()}}
+    document.addEventListener('touchmove',move,{passive:false})},{passive:true});
+  const los=e=>{const o=ende();if(!o||!o.on)return;const v=e.type==='touchend'?o.sp.get():0;aus(o.el,o.x,v,e.type==='touchend'&&o.x+fling(v)>innerWidth/2)};
+  document.addEventListener('touchend',los,{passive:true});document.addEventListener('touchcancel',los,{passive:true})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderAll();if(connected())pullState();checkUpdate()}});
 
 addEventListener('online',()=>{if(connected())pullState()});
 /* ---------- Höhen messen, iPhone-Höhe ---------- */
-function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
+let lastK='';
+function fixH(erst){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');
   document.documentElement.style.setProperty('--hdr',$('#hdr').getBoundingClientRect().height+'px');
-  drawFlat();if(!$('#L-room').hidden)drawRoom();tabGlide()}
-addEventListener('resize',fixH);
+  // iOS meldet Größen mehrfach: nur neu zeichnen, wenn sich etwas geändert hat
+  const k=['#flatW','#rcvW'].map(q=>$(q).clientWidth+'x'+$(q).clientHeight).join()+devicePixelRatio;if(k===lastK)return;lastK=k;
+  if(!erst)drawFlat();if(!$('#L-room').hidden)drawRoom()}
+addEventListener('resize',()=>fixH());
 // iOS meldet die sicheren Ränder teils erst nach dem Start, ohne resize-Ereignis
-const ro=new ResizeObserver(()=>requestAnimationFrame(fixH));['#hdr','#flatW','#rcvW'].forEach(q=>ro.observe($(q)));
-addEventListener('orientationchange',()=>setTimeout(fixH,300));
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixH);
+const ro=new ResizeObserver(()=>requestAnimationFrame(()=>fixH()));['#hdr','#flatW','#rcvW'].forEach(q=>ro.observe($(q)));
+addEventListener('orientationchange',()=>setTimeout(()=>fixH(),300));
 
 /* ---------- Updates ---------- */
 let swReg=null;function checkUpdate(){if(swReg)swReg.update().catch(()=>{})}
@@ -1060,6 +1136,6 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(
 
 /* ---------- Start ---------- */
 if(upgradeCare())saveLocal();
-fixH();renderAll();tabState();sweepPix();
+fixH(true);renderAll();tabState();sweepPix();
 if(connected())pullState();
 const qp=new URLSearchParams(location.search);if(qp.get('tab')==='water'){renderWater();showLayer('water')}
