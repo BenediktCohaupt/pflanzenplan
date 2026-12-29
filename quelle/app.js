@@ -752,7 +752,8 @@ function swStill(){if(swStop)swStop();swStop=null;swGo=0;swX=0;$('#gPrev').hidde
 function swTake(){const id=nb(swGo);swGo=0;if(!id)return;CARD=id;renderCard();$('#fBack').scrollTop=0;cardHint();LS.set('last',id)}
 // Laufende Bewegung anhalten und an der sichtbaren Stelle übernehmen
 function swGrab(){if(swStop){swStop();swStop=null}if(swGo){const d=swGo;swTake();swX+=d*swD}swReady();swPos(swX)}
-function swipeCard(dir,v){if(dir)haptic(8);swGo=dir;swStop=glide(swX,-dir*swD,v,swPos,()=>{swStop=null;if(!CARD)return;if(dir)swTake();swStill();$('#flip').style.transform='none'})}
+function swipeCard(dir,v){if(dir)haptic(8);swGo=dir;let fertig=false; // bei reduzierter Bewegung ist glide() sofort fertig, dann nichts zum Anhalten merken
+  const halt=glide(swX,-dir*swD,v,swPos,()=>{fertig=true;swStop=null;if(!CARD)return;if(dir)swTake();swStill();$('#flip').style.transform='none'});if(!fertig)swStop=halt}
 function jumpCard(d){if(!nb(d))return;swStill();$('#flip').style.transition='none';$('#flip').style.transform='none';swGo=d;swTake()} // Pfeiltasten: ohne Bewegung
 {let g=null;const f=$('#flip'),fang=e=>{g.h=true;f.classList.add('sw');try{f.setPointerCapture(e.pointerId)}catch(x){}};
   const down=e=>{if(!e.isPrimary||e.button||!CARD||e.target.closest('.hold'))return;g={id:e.pointerId,x:e.clientX,y:e.clientY,x0:0,h:false,sp:speedo()};
