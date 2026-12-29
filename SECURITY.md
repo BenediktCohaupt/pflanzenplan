@@ -9,6 +9,7 @@ Pflanzenplan ist eine statische Web-App (GitHub Pages) ohne eigenen Server. Sie 
 - „Pflanze erkennen“ hat eine Abklingzeit von 4 s; Änderungen werden 1,5 s gesammelt, bevor sie hochgeladen werden.
 - Der Zeitplan läuft höchstens 19-mal am Tag und sendet höchstens eine Mitteilung pro Tag (`sent.json`).
 - Kein kostenpflichtiger Dienst.
+- Der Zeitplan nutzt nur auf einen Commit festgelegte Actions und Pakete mit fester Version (`package-lock.json`), ohne Installationsskripte.
 
 ## 2. Eingabeprüfung
 - Alle Daten von außen – lokaler Speicher, synchronisierter Stand, eingefügte Sicherung, Pl@ntNet-Antworten, Push-Abo – werden vor der Nutzung bereinigt (`cleanS`, `cleanP`, `cleanPush`, `cleanRes`): nur bekannte Felder, IDs nach festem Muster, Zahlen begrenzt, Texte gekürzt, Datumswerte geprüft.
@@ -17,7 +18,7 @@ Pflanzenplan ist eine statische Web-App (GitHub Pages) ohne eigenen Server. Sie 
 - Fremde Texte werden vor der Anzeige maskiert (`esc`), Bilder nur als eigene JPEG-Vorschaubilder (`okImg`). Eine Content-Security-Policy erlaubt Verbindungen nur zu den oben genannten Diensten.
 
 ## 3. Keine Schlüssel im Code
-- Im Quellcode und in der Git-Historie stehen keine API-Schlüssel oder Tokens (geprüft am 19.12.2026).
+- Im Quellcode und in der Git-Historie stehen keine API-Schlüssel oder Tokens (geprüft am 29.12.2026).
 - Pl@ntNet-Schlüssel und GitHub-Token werden nur auf dem Gerät eingetragen, liegen nur im lokalen Speicher und werden nie hochgeladen oder in Sicherungen aufgenommen.
 - Das VAPID-Schlüsselpaar wird im Browser erzeugt; der private Schlüssel wird nur angezeigt und als GitHub-Secret gespeichert, nie in der App.
 - Empfohlen: Fine-grained Token nur für `pflanzenplan-daten`, nur „Contents: Read and write“, mit Ablaufdatum.
@@ -33,4 +34,5 @@ Pflanzenplan ist eine statische Web-App (GitHub Pages) ohne eigenen Server. Sie 
 - [ ] Neues gespeichertes Feld? → in `cleanP`/`cleanS` aufnehmen und begrenzen.
 - [ ] Neue Anzeige von fremden Texten? → `esc()` verwenden, Bilder über `okImg()`.
 - [ ] Kein Schlüssel, Token oder Passwort im Code.
+- [ ] Beim Öffnen weiterhin keine Anfrage an fremde Server.
 - [ ] `sw.js`-Version hochgezählt.

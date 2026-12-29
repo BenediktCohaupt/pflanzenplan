@@ -76,6 +76,17 @@ const SUN=(()=>{
     }
     return Math.min(1,f*0.6); // 0.6 ≈ Glas + Rahmen
   }
+  // Sonnenstände eines Tages im 10-Minuten-Takt. Sie gelten für jeden Punkt, darum nur einmal rechnen (die Platzsuche prüft Hunderte Punkte)
+  const DD={};
+  function dayDirs(m,base){const k=[base.getTime(),m.lat,m.lon,m.north].join(); if(DD[k]) return DD[k]; const out=[];
+    for(let mi=0;mi<1440;mi+=10){
+      const s=pos(new Date(base.getTime()+mi*60000),m.lat,m.lon); if(s.alt<=0) continue;
+      const dhi=Math.min(20000,1000+18000*Math.sin(s.alt*rad)); // diffus außen
+      const dni=s.alt<3?0:100000*Math.pow(0.7,Math.pow(1/Math.sin(s.alt*rad),0.678)); // direkt
+      out.push({d:dir(s,m.north),dhi,dni});
+    }
+    return DD[k]=out;
+  }
   // Tagesauswertung für einen Punkt: Sonnenstunden und mittleres Licht (Lux) über den Tag
   function day(plan,roomId,pt,date,opt){
     const room=plan.rooms.find(r=>r.id===roomId); if(!room) return null;
@@ -84,11 +95,7 @@ const SUN=(()=>{
     const m=plan.meta, base=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()));
     let sunMin=0, luxSum=0, steps=0, hits={};
     const sky=outdoor?0.5:skyFactor(pt,ops,room);
-    for(let mi=0;mi<1440;mi+=10){
-      const t=new Date(base.getTime()+mi*60000), s=pos(t,m.lat,m.lon); if(s.alt<=0) continue;
-      const d=dir(s,m.north); steps++;
-      const dhi=Math.min(20000,1000+18000*Math.sin(s.alt*rad)); // diffus außen
-      const dni=s.alt<3?0:100000*Math.pow(0.7,Math.pow(1/Math.sin(s.alt*rad),0.678)); // direkt
+    for(const {d,dhi,dni} of dayDirs(m,base)){ steps++;
       let lux=dhi*sky, id=null;
       const h=direct(pt,d,ops,room,plan.obstacles);
       if(h){ id=h.id; lux+=h.f*(outdoor?dni*d[2]:0.7*dni*Math.max(0.25,d[2])); sunMin+=10*h.f; hits[id]=(hits[id]||0)+10; }
